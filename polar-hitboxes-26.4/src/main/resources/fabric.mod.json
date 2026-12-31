@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "polarhitbox",
+  "version": "${version}",
+  "name": "Polar Hitboxes",
+  "description": "Customizable player hitboxes and look direction, made by Polar.\n\nDiscord: https://discord.com/invite/hzSHzbr4bV\nPayPal: https://paypal.me/Polar8822\nBuy Me a Coffee: https://buymeacoffee.com/polar882\nModrinth: https://modrinth.com/user/Polar",
+  "authors": ["Polar"],
+  "contact": {
+    "homepage": "https://modrinth.com/user/Polar"
+  },
+  "license": "All Rights Reserved",
+  "icon": "assets/polarhitbox/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["me.polar.hitbox.PolarHitbox"],
+    "modmenu": ["me.polar.hitbox.gui.ModMenuIntegration"]
+  },
+  "mixins": ["polarhitbox.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.discord": "https://discord.com/invite/hzSHzbr4bV",
+        "modmenu.paypal": "https://paypal.me/Polar8822",
+        "modmenu.buymeacoffee": "https://buymeacoffee.com/polar882",
+        "modmenu.modrinth": "https://modrinth.com/user/Polar"
+      }
+    }
+  }
+}

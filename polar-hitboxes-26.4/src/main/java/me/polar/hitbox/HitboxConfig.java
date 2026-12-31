@@ -1,0 +1,73 @@
+package me.polar.hitbox;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class HitboxConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("polarhitbox.json");
+    private static HitboxConfig instance = new HitboxConfig();
+
+    public boolean enabled = true;
+    public boolean showOwn = true;
+
+    public boolean showBox = true;
+    public Line box = new Line(0xFFFFFF, 2.5f);
+
+    public boolean showDirection = true;
+    public boolean arrowHead = true;
+    public Line direction = new Line(0x0000FF, 2.5f);
+    public float directionLength = 2.0f;
+
+    public static class Line {
+        public int color;
+        public int opacity = 255;
+        public float width;
+
+        public Line(int color, float width) {
+            this.color = color;
+            this.width = width;
+        }
+
+        public int argb() {
+            return (opacity << 24) | (color & 0xFFFFFF);
+        }
+    }
+
+    public static HitboxConfig get() {
+        return instance;
+    }
+
+    public static void reset() {
+        boolean enabled = instance.enabled;
+        instance = new HitboxConfig();
+        instance.enabled = enabled;
+    }
+
+    public static void load() {
+        if (!Files.exists(FILE)) {
+            return;
+        }
+        try {
+            HitboxConfig loaded = GSON.fromJson(Files.readString(FILE), HitboxConfig.class);
+            if (loaded != null && loaded.box != null && loaded.direction != null) {
+                instance = loaded;
+            }
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Polar Hitboxes] Could not read config: " + e.getMessage());
+        }
+    }
+
+    public static void save() {
+        try {
+            Files.writeString(FILE, GSON.toJson(instance));
+        } catch (IOException e) {
+            System.err.println("[Polar Hitboxes] Could not save config: " + e.getMessage());
+        }
+    }
+}

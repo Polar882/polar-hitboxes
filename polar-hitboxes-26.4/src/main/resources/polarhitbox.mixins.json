@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "me.polar.hitbox.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "DebugRendererMixin",
+    "EntityHitboxDebugRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
