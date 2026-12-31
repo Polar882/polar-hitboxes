@@ -1,6 +1,5 @@
 package me.polar.hitbox.gui;
 
-import me.polar.hitbox.Bar;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -8,7 +7,6 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
-import net.minecraft.world.phys.AABB;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
@@ -118,46 +116,60 @@ class PlayerPreview {
     }
 
     private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind) {
-        AABB outer = new AABB(-HALF_WIDTH, 0, -HALF_WIDTH, HALF_WIDTH, HEIGHT, HALF_WIDTH);
-        double thickness = Math.max(0.15, style.width * 0.006 * PIXELS_PER_BLOCK);
+        float[] xs = {-HALF_WIDTH, HALF_WIDTH};
+        float[] ys = {0, HEIGHT};
+        float[] zs = {-HALF_WIDTH, HALF_WIDTH};
+        int segments = style.effect().flows() ? 10 : 1;
+        float thickness = style.width() / 2;
 
-        for (Bar bar : Bar.edges(outer, thickness, style.effect().flows())) {
-            if (bar.back() != behind) {
-                continue;
+        for (int a = 0; a < 8; a++) {
+            for (int bit = 1; bit < 8; bit <<= 1) {
+                int b = a | bit;
+                boolean hidden = a == 1 || b == 1;
+                if (b == a || hidden != behind) {
+                    continue;
+                }
+                float[] from = {xs[a & 1], ys[(a >> 1) & 1], zs[(a >> 2) & 1]};
+                float[] to = {xs[b & 1], ys[(b >> 1) & 1], zs[(b >> 2) & 1]};
+                int parts = bit == 2 ? segments : 1;
+
+                for (int i = 0; i < parts; i++) {
+                    float start = i / (float) parts;
+                    float end = (i + 1) / (float) parts;
+                    double height = bit == 2 ? (start + end) / 2 : (a >> 1) & 1;
+                    line(graphics,
+                            project(mix(from[0], to[0], start), mix(from[1], to[1], start), mix(from[2], to[2], start)),
+                            project(mix(from[0], to[0], end), mix(from[1], to[1], end), mix(from[2], to[2], end)),
+                            thickness, style.argb(height));
+                }
+                corner(graphics, project(from[0], from[1], from[2]), thickness, style.argb((a >> 1) & 1));
+                corner(graphics, project(to[0], to[1], to[2]), thickness, style.argb((b >> 1) & 1));
             }
-            AABB b = bar.box();
-            float x0 = (float) b.minX;
-            float y0 = (float) b.minY;
-            float z0 = (float) b.minZ;
-            float x1 = (float) b.maxX;
-            float y1 = (float) b.maxY;
-            float z1 = (float) b.maxZ;
-            int color = style.argb(bar.height());
-
-            plane(graphics, color, project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z0));
-            plane(graphics, color, project(x0, y1, z1), project(x1, y1, z1), project(x0, y0, z1));
-            plane(graphics, color, project(x0, y1, z0), project(x1, y1, z0), project(x0, y1, z1));
         }
     }
 
-    private void plane(GuiGraphicsExtractor graphics, int color,
-                       float[] topLeft, float[] topRight, float[] bottomLeft) {
-        int size = 256;
+    private void corner(GuiGraphicsExtractor graphics, float[] at, float thickness, int color) {
+        if (thickness <= 0.75f) {
+            return;
+        }
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
-        pose.mul(new Matrix3x2f(
-                (topRight[0] - topLeft[0]) / size, (topRight[1] - topLeft[1]) / size,
-                (bottomLeft[0] - topLeft[0]) / size, (bottomLeft[1] - topLeft[1]) / size,
-                topLeft[0], topLeft[1]));
-        graphics.fill(0, 0, size, size, color);
+        pose.translate(at[0], at[1]);
+        pose.scale(1f / DETAIL, 1f / DETAIL);
+        int half = Math.round(thickness * DETAIL / 2);
+        graphics.fill(-half, -half, half, half, color);
         pose.popMatrix();
+    }
+
+    private static float mix(float from, float to, float amount) {
+        return from + (to - from) * amount;
     }
 
     private void direction(GuiGraphicsExtractor graphics, HitboxConfig config) {
         float length = Math.min(config.directionLength, 2.5f) * PIXELS_PER_BLOCK;
         float[] start = project(0, EYES, 0);
         float[] end = project(0, EYES, length);
-        float thickness = config.direction.width / 2;
+        float thickness = config.direction.width() / 2;
         int color = config.direction.argb(0.6);
         line(graphics, start, end, thickness, color);
 

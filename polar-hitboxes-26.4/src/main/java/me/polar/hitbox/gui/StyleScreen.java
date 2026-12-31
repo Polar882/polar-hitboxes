@@ -21,13 +21,11 @@ public class StyleScreen extends BaseScreen {
     }
 
     private final boolean direction;
-    private final PlayerPreview preview = new PlayerPreview();
     private HitboxConfig.Line line;
     private EditBox hex;
     private float[] hsv;
     private Drag drag = Drag.NONE;
     private boolean syncing;
-    private int left;
 
     StyleScreen(Screen parent, boolean direction) {
         super(parent, direction ? "Look Direction Style" : "Hitbox Style");
@@ -35,41 +33,36 @@ public class StyleScreen extends BaseScreen {
     }
 
     @Override
-    protected void init() {
+    protected void build() {
         HitboxConfig config = HitboxConfig.get();
         line = direction ? config.direction : config.box;
         hsv = Colors.toHsv(line.color);
-        left = width / 2 - 150;
-        addTitle(6);
+        int left = left();
 
-        addButton("Effect: " + line.effect().label, left, 20, 200, () -> {
-            minecraft.gui.setScreen(new EffectScreen(this, line, direction));
-        });
+        addButton("Effect: " + line.effect().label, left, 20, 200,
+                () -> minecraft.gui.setScreen(new EffectScreen(this, line, direction)));
 
         if (customColor()) {
-            hex = new EditBox(font, left, 118, 200, 20, Component.literal("Hex color"));
+            hex = new EditBox(font, left + 8, 124, 184, 10, Component.literal("Hex color"));
+            hex.setBordered(false);
             hex.setMaxLength(7);
             hex.setValue(hexText());
             hex.setResponder(this::applyHex);
             addRenderableWidget(hex);
-        } else {
-            addRenderableWidget(new ValueSlider(left, PICKER_TOP, "Speed", "x", 0.1, 3, 0.1, line.speed,
-                    v -> line.speed = v.floatValue()));
-            addCentered(Component.literal("Colors are set by the effect"), left + 100, 76);
         }
 
-        addRenderableWidget(new ValueSlider(left, 142, "Opacity", "%", 5, 100, 1, Math.round(line.opacity / 2.55f),
-                v -> line.opacity = (int) Math.round(v * 2.55)));
-        addRenderableWidget(new ValueSlider(left, 164, "Line width", "", 0.5, 10, 0.5, line.width,
-                v -> line.width = v.floatValue()));
+        addSlider("Opacity", "%", left, 142, 5, 100, 1, Math.round(line.opacity / 2.55f),
+                v -> line.opacity = (int) Math.round(v * 2.55));
+        addSlider("Line width", "", left, 164, 0.5, 5, 0.5, line.width(),
+                v -> line.width = (float) v);
 
         if (direction) {
-            addRenderableWidget(new ValueSlider(left, 186, "Length", "", 0.5, 6, 0.5, config.directionLength,
-                    v -> config.directionLength = v.floatValue()));
-            addToggle("Arrow head", left, 208, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
+            addSlider("Length", "", left, 186, 0.5, 6, 0.5, config.directionLength,
+                    v -> config.directionLength = (float) v);
+            addToggle("Arrow", left, 208, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
             addButton("Done", left + 102, 208, 98, this::onClose);
         } else {
-            addButton("Done", left, 190, 200, this::onClose);
+            addButton("Done", left, 192, 200, this::onClose);
         }
     }
 
@@ -78,16 +71,24 @@ public class StyleScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    protected void drawBackdrop(GuiGraphicsExtractor graphics) {
         if (customColor()) {
             drawPicker(graphics);
+            graphics.fill(left(), 118, left() + 200, 138, BORDER);
+            graphics.fill(left() + 1, 119, left() + 199, 137, SURFACE);
+        } else {
+            graphics.centeredText(font, "Colors are set by the effect", left() + 100, 76, MUTED);
         }
-        drawSwatch(graphics, line.effect(), line, left + 4, 36, 192);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         preview.draw(graphics, width / 2 + 100, 164, !direction, direction);
     }
 
     private void drawPicker(GuiGraphicsExtractor graphics) {
+        int left = left();
         int bottom = PICKER_TOP + PICKER_HEIGHT;
         for (int i = 0; i < SQUARE_WIDTH; i++) {
             int top = 0xFF000000 | Colors.hsv(hsv[0], i / (SQUARE_WIDTH - 1f), 1);
@@ -110,7 +111,7 @@ public class StyleScreen extends BaseScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double x = event.x() - left;
+        double x = event.x() - left();
         double y = event.y() - PICKER_TOP;
         if (customColor() && y >= 0 && y < PICKER_HEIGHT && x >= 0 && x < 200) {
             drag = x < SQUARE_WIDTH ? Drag.SQUARE : Drag.HUE;
@@ -138,7 +139,7 @@ public class StyleScreen extends BaseScreen {
     private void pick(double mouseX, double mouseY) {
         float down = (float) Math.clamp((mouseY - PICKER_TOP) / (PICKER_HEIGHT - 1), 0.0, 1.0);
         if (drag == Drag.SQUARE) {
-            hsv[1] = (float) Math.clamp((mouseX - left) / (SQUARE_WIDTH - 1), 0.0, 1.0);
+            hsv[1] = (float) Math.clamp((mouseX - left()) / (SQUARE_WIDTH - 1), 0.0, 1.0);
             hsv[2] = 1 - down;
         } else {
             hsv[0] = Math.min(down, 0.999f);

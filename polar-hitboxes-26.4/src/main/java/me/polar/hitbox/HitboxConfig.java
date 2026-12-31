@@ -39,6 +39,10 @@ public class HitboxConfig {
             this.width = width;
         }
 
+        public float width() {
+            return Math.min(width, 5.0f);
+        }
+
         public Effect effect() {
             return effect == null ? Effect.STATIC : effect;
         }
