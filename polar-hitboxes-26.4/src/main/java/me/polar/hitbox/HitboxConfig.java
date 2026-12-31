@@ -14,12 +14,11 @@ public class HitboxConfig {
     private static HitboxConfig instance = new HitboxConfig();
 
     public boolean enabled = true;
-    public boolean showOwn = true;
+    public boolean showOwn = false;
 
-    public boolean showBox = true;
     public Line box = new Line(0xFFFFFF, 2.5f);
 
-    public boolean showDirection = true;
+    public boolean showDirection = false;
     public boolean arrowHead = true;
     public Line direction = new Line(0x0000FF, 2.5f);
     public float directionLength = 2.0f;

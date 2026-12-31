@@ -1,8 +1,8 @@
 package me.polar.hitbox.gui;
 
 import me.polar.hitbox.HitboxConfig;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +13,7 @@ public class StyleScreen extends BaseScreen {
     private final ValueSlider[] rgb = new ValueSlider[3];
     private HitboxConfig.Line line;
     private EditBox hex;
-    private StringWidget preview;
+    private final PlayerPreview preview = new PlayerPreview();
     private boolean syncing;
 
     StyleScreen(Screen parent, boolean direction) {
@@ -25,7 +25,7 @@ public class StyleScreen extends BaseScreen {
     protected void init() {
         HitboxConfig config = HitboxConfig.get();
         line = direction ? config.direction : config.box;
-        int x = width / 2 - 100;
+        int x = width / 2 - 150;
         addTitle(6);
 
         hex = new EditBox(font, x, 20, 96, 20, Component.literal("Hex color"));
@@ -33,10 +33,6 @@ public class StyleScreen extends BaseScreen {
         hex.setValue(hexText());
         hex.setResponder(this::applyHex);
         addRenderableWidget(hex);
-
-        preview = new StringWidget(previewText(), font);
-        preview.setPosition(x + 112, 26);
-        addRenderableWidget(preview);
 
         String[] names = {"Red", "Green", "Blue"};
         for (int i = 0; i < 3; i++) {
@@ -63,19 +59,20 @@ public class StyleScreen extends BaseScreen {
         addButton("Done", x, y + 4, 200, this::onClose);
     }
 
-    private String hexText() {
-        return String.format(Locale.ROOT, "#%06X", line.color & 0xFFFFFF);
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        preview.draw(graphics, width / 2 + 100, 164, !direction, direction);
     }
 
-    private Component previewText() {
-        return Component.literal("■■■■ Preview").withStyle(style -> style.withColor(line.color));
+    private String hexText() {
+        return String.format(Locale.ROOT, "#%06X", line.color & 0xFFFFFF);
     }
 
     private void syncHex() {
         syncing = true;
         hex.setValue(hexText());
         syncing = false;
-        preview.setMessage(previewText());
     }
 
     private void applyHex(String text) {
@@ -90,6 +87,5 @@ public class StyleScreen extends BaseScreen {
         for (int i = 0; i < 3; i++) {
             rgb[i].show((line.color >> (16 - i * 8)) & 0xFF);
         }
-        preview.setMessage(previewText());
     }
 }
