@@ -1,5 +1,7 @@
 package me.polar.hitbox.gui;
 
+import me.polar.hitbox.Bar;
+import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,6 +9,7 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
@@ -116,25 +119,39 @@ class PlayerPreview {
     }
 
     private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind) {
-        float[] xs = {-HALF_WIDTH, HALF_WIDTH};
-        float[] ys = {0, HEIGHT};
-        float[] zs = {-HALF_WIDTH, HALF_WIDTH};
+        AABB outer = new AABB(-HALF_WIDTH, 0, -HALF_WIDTH, HALF_WIDTH, HEIGHT, HALF_WIDTH);
+        double thickness = Math.max(0.15, style.width * 0.006 * PIXELS_PER_BLOCK);
 
-        for (int a = 0; a < 8; a++) {
-            for (int bit = 1; bit < 8; bit <<= 1) {
-                int b = a | bit;
-                if (b == a) {
-                    continue;
-                }
-                boolean hidden = a == 1 || b == 1;
-                if (hidden == behind) {
-                    line(graphics,
-                            project(xs[a & 1], ys[(a >> 1) & 1], zs[(a >> 2) & 1]),
-                            project(xs[b & 1], ys[(b >> 1) & 1], zs[(b >> 2) & 1]),
-                            style.width / 2, style.argb());
-                }
+        for (Bar bar : Bar.edges(outer, thickness, style.effect() == Effect.FIRE)) {
+            if (bar.back() != behind) {
+                continue;
             }
+            AABB b = bar.box();
+            float x0 = (float) b.minX;
+            float y0 = (float) b.minY;
+            float z0 = (float) b.minZ;
+            float x1 = (float) b.maxX;
+            float y1 = (float) b.maxY;
+            float z1 = (float) b.maxZ;
+            int color = style.argb(bar.height());
+
+            plane(graphics, color, project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z0));
+            plane(graphics, color, project(x0, y1, z1), project(x1, y1, z1), project(x0, y0, z1));
+            plane(graphics, color, project(x0, y1, z0), project(x1, y1, z0), project(x0, y1, z1));
         }
+    }
+
+    private void plane(GuiGraphicsExtractor graphics, int color,
+                       float[] topLeft, float[] topRight, float[] bottomLeft) {
+        int size = 256;
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.mul(new Matrix3x2f(
+                (topRight[0] - topLeft[0]) / size, (topRight[1] - topLeft[1]) / size,
+                (bottomLeft[0] - topLeft[0]) / size, (bottomLeft[1] - topLeft[1]) / size,
+                topLeft[0], topLeft[1]));
+        graphics.fill(0, 0, size, size, color);
+        pose.popMatrix();
     }
 
     private void direction(GuiGraphicsExtractor graphics, HitboxConfig config) {
@@ -142,7 +159,7 @@ class PlayerPreview {
         float[] start = project(0, EYES, 0);
         float[] end = project(0, EYES, length);
         float thickness = config.direction.width / 2;
-        int color = config.direction.argb();
+        int color = config.direction.argb(0.6);
         line(graphics, start, end, thickness, color);
 
         if (config.arrowHead) {

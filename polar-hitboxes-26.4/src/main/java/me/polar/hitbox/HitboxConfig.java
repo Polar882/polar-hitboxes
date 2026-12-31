@@ -28,13 +28,24 @@ public class HitboxConfig {
         public int opacity = 255;
         public float width;
 
+        public Effect effect = Effect.NONE;
+        public float speed = 1.0f;
+
+        private Line() {
+        }
+
         public Line(int color, float width) {
             this.color = color;
             this.width = width;
         }
 
-        public int argb() {
-            return (opacity << 24) | (color & 0xFFFFFF);
+        public Effect effect() {
+            return effect == null ? Effect.NONE : effect;
+        }
+
+        public int argb(double height) {
+            double time = System.currentTimeMillis() % 1_000_000 / 1000.0 * speed;
+            return (opacity << 24) | (effect().rgb(color, time, height) & 0xFFFFFF);
         }
     }
 

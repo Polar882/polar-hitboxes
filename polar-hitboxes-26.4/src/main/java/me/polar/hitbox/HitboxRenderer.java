@@ -21,6 +21,19 @@ public final class HitboxRenderer {
         return (float) Math.max(1.0, width * 5.0 / distance);
     }
 
+    private static void box(AABB box, HitboxConfig.Line line, double distance) {
+        double thickness = line.width * 0.006;
+
+        if (thickness * 700 / Math.max(distance, 0.1) < 1.2) {
+            Gizmos.addGizmo(new CuboidGizmo(box, GizmoStyle.stroke(line.argb(0.5), 1.5f), false));
+            return;
+        }
+
+        for (Bar bar : Bar.edges(box, thickness, line.effect() == Effect.FIRE)) {
+            Gizmos.addGizmo(new CuboidGizmo(bar.box(), GizmoStyle.fill(line.argb(bar.height())), false));
+        }
+    }
+
     public static void render() {
         HitboxConfig config = HitboxConfig.get();
         Minecraft client = Minecraft.getInstance();
@@ -45,16 +58,15 @@ public final class HitboxRenderer {
                     .distanceTo(player.getEyePosition(partialTick));
 
             Vec3 offset = player.getPosition(partialTick).subtract(player.position());
-            AABB box = player.getBoundingBox().move(offset);
-            Gizmos.addGizmo(new CuboidGizmo(box, GizmoStyle.stroke(config.box.argb(), scaled(config.box.width, distance)), false));
+            box(player.getBoundingBox().move(offset), config.box, distance);
 
             if (config.showDirection) {
                 Vec3 start = player.getEyePosition(partialTick);
                 Vec3 end = start.add(player.getViewVector(partialTick).scale(config.directionLength));
                 if (config.arrowHead) {
-                    Gizmos.addGizmo(new ArrowGizmo(start, end, config.direction.argb(), scaled(config.direction.width, distance)));
+                    Gizmos.addGizmo(new ArrowGizmo(start, end, config.direction.argb(0.6), scaled(config.direction.width, distance)));
                 } else {
-                    Gizmos.addGizmo(new LineGizmo(start, end, config.direction.argb(), scaled(config.direction.width, distance)));
+                    Gizmos.addGizmo(new LineGizmo(start, end, config.direction.argb(0.6), scaled(config.direction.width, distance)));
                 }
             }
         }
