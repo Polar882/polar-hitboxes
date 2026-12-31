@@ -4,7 +4,7 @@ Customizable player hitboxes and look direction for Fabric, by Polar.
 
 For Minecraft 26.4 / 26.4.1. Needs Fabric Loader 0.20.1+ and Fabric API. Mod Menu is needed for the settings screen.
 
-- O toggles the hitboxes (change it in Options > Controls > Key Binds)
+- I toggles the hitboxes (change it in Options > Controls > Key Binds)
 - Settings: Mods > Polar Hitboxes > config button
 
 ## Building

@@ -7,14 +7,32 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fStack;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 class PlayerPreview {
-    private static final int SCALE = 4;
+    private static final float SCALE = 3.5f;
+    private static final int DETAIL = 8;
+    private static final double YAW = Math.toRadians(30);
+    private static final double PITCH = Math.toRadians(15);
+
+    private static final float PIXELS_PER_BLOCK = 16 / 0.9375f;
+    private static final float HALF_WIDTH = 0.3f * PIXELS_PER_BLOCK;
+    private static final float HEIGHT = 1.8f * PIXELS_PER_BLOCK;
+    private static final float EYES = 1.62f * PIXELS_PER_BLOCK;
 
     private CompletableFuture<Optional<PlayerSkin>> lookup;
+    private float centerX;
+    private float feetY;
+
+    private record Part(float x, float y, float z, int w, int h, int d, int u, int v, float inflate) {
+    }
 
     private PlayerSkin skin() {
         Minecraft client = Minecraft.getInstance();
@@ -29,60 +47,145 @@ class PlayerPreview {
     }
 
     void draw(GuiGraphicsExtractor graphics, int centerX, int feetY, boolean showBox, boolean showDirection) {
-        PlayerSkin skin = skin();
-        Identifier texture = skin.body().texturePath();
-        int arm = skin.model().name().equals("SLIM") ? 3 : 4;
-        int left = centerX - 8 * SCALE;
-        int top = feetY - 32 * SCALE;
-
-        part(graphics, texture, left, top, 4, 0, 8, 8, 8, 8);
-        part(graphics, texture, left, top, 4, 0, 40, 8, 8, 8);
-        part(graphics, texture, left, top, 4, 8, 20, 20, 8, 12);
-        part(graphics, texture, left, top, 4, 8, 20, 36, 8, 12);
-        part(graphics, texture, left, top, 4 - arm, 8, 44, 20, arm, 12);
-        part(graphics, texture, left, top, 4 - arm, 8, 44, 36, arm, 12);
-        part(graphics, texture, left, top, 12, 8, 36, 52, arm, 12);
-        part(graphics, texture, left, top, 12, 8, 52, 52, arm, 12);
-        part(graphics, texture, left, top, 4, 20, 4, 20, 4, 12);
-        part(graphics, texture, left, top, 4, 20, 4, 36, 4, 12);
-        part(graphics, texture, left, top, 8, 20, 20, 52, 4, 12);
-        part(graphics, texture, left, top, 8, 20, 4, 52, 4, 12);
-
+        this.centerX = centerX;
+        this.feetY = feetY;
         HitboxConfig config = HitboxConfig.get();
 
         if (showBox) {
-            int thick = thickness(config.box.width);
-            int color = config.box.argb();
-            int x1 = centerX - 21;
-            int x2 = centerX + 21;
-            int y1 = feetY - 123;
-            graphics.fill(x1, y1, x2, y1 + thick, color);
-            graphics.fill(x1, feetY - thick, x2, feetY, color);
-            graphics.fill(x1, y1 + thick, x1 + thick, feetY - thick, color);
-            graphics.fill(x2 - thick, y1 + thick, x2, feetY - thick, color);
+            box(graphics, config.box, true);
         }
-
+        player(graphics);
+        if (showBox) {
+            box(graphics, config.box, false);
+        }
         if (showDirection) {
-            int thick = thickness(config.direction.width);
-            int color = config.direction.argb();
-            int eyeY = feetY - 111;
-            int end = centerX + Math.round(config.directionLength * 10);
-            graphics.fill(centerX, eyeY - thick / 2, end, eyeY - thick / 2 + thick, color);
-            if (config.arrowHead) {
-                for (int i = 0; i < 6; i++) {
-                    graphics.fill(end - i - 1, eyeY - i - 1, end - i, eyeY + i + 1, color);
+            direction(graphics, config);
+        }
+    }
+
+    private void player(GuiGraphicsExtractor graphics) {
+        PlayerSkin skin = skin();
+        Identifier texture = skin.body().texturePath();
+        int arm = skin.model().name().equals("SLIM") ? 3 : 4;
+
+        List<Part[]> parts = new ArrayList<>();
+        parts.add(new Part[]{new Part(-4, 24, -4, 8, 8, 8, 0, 0, 0), new Part(-4, 24, -4, 8, 8, 8, 32, 0, 0.5f)});
+        parts.add(new Part[]{new Part(-4, 12, -2, 8, 12, 4, 16, 16, 0), new Part(-4, 12, -2, 8, 12, 4, 16, 32, 0.25f)});
+        parts.add(new Part[]{new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 16, 0), new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 32, 0.25f)});
+        parts.add(new Part[]{new Part(4, 12, -2, arm, 12, 4, 32, 48, 0), new Part(4, 12, -2, arm, 12, 4, 48, 48, 0.25f)});
+        parts.add(new Part[]{new Part(-4, 0, -2, 4, 12, 4, 0, 16, 0), new Part(-4, 0, -2, 4, 12, 4, 0, 32, 0.25f)});
+        parts.add(new Part[]{new Part(0, 0, -2, 4, 12, 4, 16, 48, 0), new Part(0, 0, -2, 4, 12, 4, 0, 48, 0.25f)});
+        parts.sort(Comparator.comparingDouble(p -> depth(p[0])));
+
+        for (Part[] layers : parts) {
+            for (Part part : layers) {
+                cuboid(graphics, texture, part);
+            }
+        }
+    }
+
+    private void cuboid(GuiGraphicsExtractor graphics, Identifier texture, Part p) {
+        float x0 = p.x - p.inflate;
+        float x1 = p.x + p.w + p.inflate;
+        float y0 = p.y - p.inflate;
+        float y1 = p.y + p.h + p.inflate;
+        float z0 = p.z - p.inflate;
+        float z1 = p.z + p.d + p.inflate;
+
+        face(graphics, texture, p.u, p.v + p.d, p.d, p.h,
+                project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z0));
+        face(graphics, texture, p.u + p.d, p.v + p.d, p.w, p.h,
+                project(x0, y1, z1), project(x1, y1, z1), project(x0, y0, z1));
+        face(graphics, texture, p.u + p.d, p.v, p.w, p.d,
+                project(x0, y1, z0), project(x1, y1, z0), project(x0, y1, z1));
+    }
+
+    private void face(GuiGraphicsExtractor graphics, Identifier texture, int u, int v, int w, int h,
+                      float[] topLeft, float[] topRight, float[] bottomLeft) {
+        int width = w * DETAIL;
+        int height = h * DETAIL;
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.mul(new Matrix3x2f(
+                (topRight[0] - topLeft[0]) / width, (topRight[1] - topLeft[1]) / width,
+                (bottomLeft[0] - topLeft[0]) / height, (bottomLeft[1] - topLeft[1]) / height,
+                topLeft[0], topLeft[1]));
+        graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, u * DETAIL, v * DETAIL, width, height,
+                64 * DETAIL, 64 * DETAIL);
+        pose.popMatrix();
+    }
+
+    private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind) {
+        float[] xs = {-HALF_WIDTH, HALF_WIDTH};
+        float[] ys = {0, HEIGHT};
+        float[] zs = {-HALF_WIDTH, HALF_WIDTH};
+
+        for (int a = 0; a < 8; a++) {
+            for (int bit = 1; bit < 8; bit <<= 1) {
+                int b = a | bit;
+                if (b == a) {
+                    continue;
+                }
+                boolean hidden = a == 1 || b == 1;
+                if (hidden == behind) {
+                    line(graphics,
+                            project(xs[a & 1], ys[(a >> 1) & 1], zs[(a >> 2) & 1]),
+                            project(xs[b & 1], ys[(b >> 1) & 1], zs[(b >> 2) & 1]),
+                            style.width / 2, style.argb());
                 }
             }
         }
     }
 
-    private static int thickness(float width) {
-        return Math.max(1, Math.round(width / 2));
+    private void direction(GuiGraphicsExtractor graphics, HitboxConfig config) {
+        float length = Math.min(config.directionLength, 2.5f) * PIXELS_PER_BLOCK;
+        float[] start = project(0, EYES, 0);
+        float[] end = project(0, EYES, length);
+        float thickness = config.direction.width / 2;
+        int color = config.direction.argb();
+        line(graphics, start, end, thickness, color);
+
+        if (config.arrowHead) {
+            double angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
+            for (double side : new double[]{-0.5, 0.5}) {
+                float[] tip = {
+                        end[0] - (float) Math.cos(angle + side) * 9,
+                        end[1] - (float) Math.sin(angle + side) * 9
+                };
+                line(graphics, end, tip, thickness, color);
+            }
+        }
     }
 
-    private static void part(GuiGraphicsExtractor graphics, Identifier texture, int left, int top,
-                             int x, int y, int u, int v, int w, int h) {
-        graphics.blit(GuiPipeline.TEXTURED, texture, left + x * SCALE, top + y * SCALE,
-                u * SCALE, v * SCALE, w * SCALE, h * SCALE, 64 * SCALE, 64 * SCALE);
+    private void line(GuiGraphicsExtractor graphics, float[] from, float[] to, float thickness, int color) {
+        float dx = to[0] - from[0];
+        float dy = to[1] - from[1];
+        int length = Math.round((float) Math.hypot(dx, dy) * DETAIL);
+        int thick = Math.max(DETAIL / 2, Math.round(thickness * DETAIL));
+
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(from[0], from[1]);
+        pose.rotate((float) Math.atan2(dy, dx));
+        pose.scale(1f / DETAIL, 1f / DETAIL);
+        graphics.fill(0, -thick / 2, length, thick - thick / 2, color);
+        pose.popMatrix();
+    }
+
+    private static double depth(Part p) {
+        double x = p.x + p.w / 2.0;
+        double y = p.y + p.h / 2.0;
+        double z = p.z + p.d / 2.0;
+        return y * Math.sin(PITCH) + (z * Math.cos(YAW) - x * Math.sin(YAW)) * Math.cos(PITCH);
+    }
+
+    private float[] project(float x, float y, float z) {
+        double turnedX = x * Math.cos(YAW) + z * Math.sin(YAW);
+        double turnedZ = z * Math.cos(YAW) - x * Math.sin(YAW);
+        double tiltedY = y * Math.cos(PITCH) - turnedZ * Math.sin(PITCH);
+        return new float[]{
+                centerX + (float) turnedX * SCALE,
+                feetY - (float) tiltedY * SCALE
+        };
     }
 }

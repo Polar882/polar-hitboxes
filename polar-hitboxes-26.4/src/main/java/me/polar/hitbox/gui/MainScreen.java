@@ -1,8 +1,10 @@
 package me.polar.hitbox.gui;
 
 import me.polar.hitbox.HitboxConfig;
+import me.polar.hitbox.PolarHitbox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 public class MainScreen extends BaseScreen {
     private final PlayerPreview preview = new PlayerPreview();
@@ -27,6 +29,9 @@ public class MainScreen extends BaseScreen {
             rebuildWidgets();
         });
         addButton("Done", x + 102, y + 128, 98, this::onClose);
+
+        addCentered(Component.literal("Toggle hitboxes: ").append(PolarHitbox.toggleKeyName()), x + 100, y + 156);
+        addCentered(Component.literal("Change it in Options > Controls > Key Binds"), x + 100, y + 168);
     }
 
     @Override

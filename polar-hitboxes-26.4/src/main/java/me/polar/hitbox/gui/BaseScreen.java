@@ -1,6 +1,7 @@
 package me.polar.hitbox.gui;
 
 import me.polar.hitbox.HitboxConfig;
+import me.polar.hitbox.PolarHitbox;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,6 +23,12 @@ abstract class BaseScreen extends Screen {
         addRenderableWidget(label);
     }
 
+    protected void addCentered(Component text, int centerX, int y) {
+        StringWidget label = new StringWidget(text, font);
+        label.setPosition(centerX - font.width(text) / 2, y);
+        addRenderableWidget(label);
+    }
+
     protected void addButton(String text, int x, int y, int w, Runnable action) {
         addRenderableWidget(Button.builder(Component.literal(text), button -> action.run())
                 .bounds(x, y, w, 20)
@@ -29,14 +36,10 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addToggle(String name, int x, int y, int w, BooleanSupplier value, Runnable flip) {
-        addRenderableWidget(Button.builder(toggleText(name, value.getAsBoolean()), button -> {
+        addRenderableWidget(Button.builder(PolarHitbox.state(name, value.getAsBoolean()), button -> {
             flip.run();
-            button.setMessage(toggleText(name, value.getAsBoolean()));
+            button.setMessage(PolarHitbox.state(name, value.getAsBoolean()));
         }).bounds(x, y, w, 20).build());
-    }
-
-    private static Component toggleText(String name, boolean on) {
-        return Component.literal(name + ": " + (on ? "ON" : "OFF"));
     }
 
     @Override
