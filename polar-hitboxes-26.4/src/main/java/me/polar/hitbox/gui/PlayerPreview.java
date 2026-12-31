@@ -1,7 +1,6 @@
 package me.polar.hitbox.gui;
 
 import me.polar.hitbox.Bar;
-import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -122,7 +121,7 @@ class PlayerPreview {
         AABB outer = new AABB(-HALF_WIDTH, 0, -HALF_WIDTH, HALF_WIDTH, HEIGHT, HALF_WIDTH);
         double thickness = Math.max(0.15, style.width * 0.006 * PIXELS_PER_BLOCK);
 
-        for (Bar bar : Bar.edges(outer, thickness, style.effect() == Effect.FIRE)) {
+        for (Bar bar : Bar.edges(outer, thickness, style.effect().flows())) {
             if (bar.back() != behind) {
                 continue;
             }

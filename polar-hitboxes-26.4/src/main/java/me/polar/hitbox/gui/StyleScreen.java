@@ -43,8 +43,7 @@ public class StyleScreen extends BaseScreen {
         addTitle(6);
 
         addButton("Effect: " + line.effect().label, left, 20, 200, () -> {
-            line.effect = line.effect().next();
-            rebuildWidgets();
+            minecraft.gui.setScreen(new EffectScreen(this, line, direction));
         });
 
         if (customColor()) {
@@ -75,7 +74,7 @@ public class StyleScreen extends BaseScreen {
     }
 
     private boolean customColor() {
-        return line.effect() == Effect.NONE;
+        return line.effect() == Effect.STATIC;
     }
 
     @Override
@@ -84,6 +83,7 @@ public class StyleScreen extends BaseScreen {
         if (customColor()) {
             drawPicker(graphics);
         }
+        drawSwatch(graphics, line.effect(), line, left + 4, 36, 192);
         preview.draw(graphics, width / 2 + 100, 164, !direction, direction);
     }
 

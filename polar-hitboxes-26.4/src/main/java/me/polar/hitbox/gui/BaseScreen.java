@@ -1,7 +1,9 @@
 package me.polar.hitbox.gui;
 
+import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import me.polar.hitbox.PolarHitbox;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,6 +42,15 @@ abstract class BaseScreen extends Screen {
             flip.run();
             button.setMessage(PolarHitbox.state(name, value.getAsBoolean()));
         }).bounds(x, y, w, 20).build());
+    }
+
+    protected void drawSwatch(GuiGraphicsExtractor graphics, Effect effect, HitboxConfig.Line line,
+                              int x, int y, int width) {
+        double time = Effect.clock(line.speed);
+        for (int i = 0; i < width; i++) {
+            int color = effect.rgb(line.color, time, i / (double) width);
+            graphics.fill(x + i, y, x + i + 1, y + 3, 0xFF000000 | color);
+        }
     }
 
     @Override

@@ -28,7 +28,7 @@ public class HitboxConfig {
         public int opacity = 255;
         public float width;
 
-        public Effect effect = Effect.NONE;
+        public Effect effect = Effect.STATIC;
         public float speed = 1.0f;
 
         private Line() {
@@ -40,11 +40,11 @@ public class HitboxConfig {
         }
 
         public Effect effect() {
-            return effect == null ? Effect.NONE : effect;
+            return effect == null ? Effect.STATIC : effect;
         }
 
         public int argb(double height) {
-            double time = System.currentTimeMillis() % 1_000_000 / 1000.0 * speed;
+            double time = Effect.clock(speed);
             return (opacity << 24) | (effect().rgb(color, time, height) & 0xFFFFFF);
         }
     }
