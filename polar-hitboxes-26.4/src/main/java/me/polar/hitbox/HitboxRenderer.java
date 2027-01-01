@@ -33,6 +33,9 @@ public final class HitboxRenderer {
 
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 
+        int maxRange = client.options.getEffectiveRenderDistance() * 16;
+        Vec3 viewer = client.getCameraEntity().position();
+
         if (config.showItems || config.showMobs) {
             int itemRange = config.items.range(maxRange);
             int mobRange = config.mobs.range(maxRange);
