@@ -1,14 +1,12 @@
 package me.polar.hitbox;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gizmos.ArrowGizmo;
 import net.minecraft.gizmos.CuboidGizmo;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.LineGizmo;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -18,10 +16,6 @@ public final class HitboxRenderer {
     private static final int SEGMENTS = 48;
 
     private HitboxRenderer() {
-    }
-
-    public static String mobId(Entity entity) {
-        return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
     }
 
     public static void render() {
@@ -36,22 +30,14 @@ public final class HitboxRenderer {
         int maxRange = client.options.getEffectiveRenderDistance() * 16;
         Vec3 viewer = client.getCameraEntity().position();
 
-        if (config.showItems || config.showMobs) {
+        if (config.showItems) {
             int itemRange = config.items.range(maxRange);
-            int mobRange = config.mobs.range(maxRange);
 
             for (Entity entity : client.level.entitiesForRendering()) {
-                if (entity.isInvisible() || entity == client.getCameraEntity()) {
-                    continue;
-                }
-                double distance = entity.position().distanceTo(viewer);
-                Vec3 offset = entity.getPosition(partialTick).subtract(entity.position());
-
-                if (config.showItems && entity instanceof ItemEntity && distance <= itemRange) {
+                if (entity instanceof ItemEntity && !entity.isInvisible()
+                        && entity.position().distanceTo(viewer) <= itemRange) {
+                    Vec3 offset = entity.getPosition(partialTick).subtract(entity.position());
                     box(entity.getBoundingBox().move(offset), config.items);
-                } else if (config.showMobs && entity instanceof Mob && distance <= mobRange
-                        && config.allowsMob(mobId(entity))) {
-                    box(entity.getBoundingBox().move(offset), config.mobs);
                 }
             }
         }

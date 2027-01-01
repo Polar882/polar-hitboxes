@@ -5,8 +5,7 @@ import me.polar.hitbox.HitboxConfig;
 enum Target {
     BOX("Hitbox Style"),
     LOOK("Look Direction Style"),
-    ITEM("Item Hitbox Style"),
-    MOB("Mob Hitbox Style");
+    ITEM("Item Hitbox Style");
 
     final String title;
 
@@ -20,7 +19,6 @@ enum Target {
             case BOX -> config.box;
             case LOOK -> config.direction;
             case ITEM -> config.items;
-            case MOB -> config.mobs;
         };
     }
 }

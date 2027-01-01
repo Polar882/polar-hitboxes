@@ -17,7 +17,6 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 
 abstract class BaseScreen extends Screen {
     protected static final int SURFACE = 0xFF1F1F23;
@@ -218,33 +217,6 @@ abstract class BaseScreen extends Screen {
         });
     }
 
-    protected void addListRow(int x, int y, int w, Supplier<String> name, BooleanSupplier value,
-                              BooleanSupplier usable, Runnable action) {
-        controls.add(new Control(x, y, w) {
-            @Override
-            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
-                String label = name.get();
-                if (label == null) {
-                    return;
-                }
-                boolean active = usable.getAsBoolean();
-                boolean on = value.getAsBoolean();
-                String state = on ? "ON" : "OFF";
-                frame(graphics, this, hovered && active, false);
-                graphics.text(font, label, x + 8, y + 6, active ? TEXT : MUTED, false);
-                graphics.text(font, state, x + w - 8 - font.width(state), y + 6,
-                        active ? (on ? ON : OFF) : MUTED, false);
-            }
-
-            @Override
-            void press(double mx) {
-                if (name.get() != null && usable.getAsBoolean()) {
-                    action.run();
-                }
-            }
-        });
-    }
-
     protected void scrollbar(GuiGraphicsExtractor graphics, int x, int y, int height, int scroll,
                              int visible, int total) {
         if (total <= visible) {
@@ -369,7 +341,6 @@ abstract class BaseScreen extends Screen {
             case BOX -> preview.draw(graphics, x, 164, line, null);
             case LOOK -> preview.draw(graphics, x, 164, null, line);
             case ITEM -> preview.drawItem(graphics, x, 130, line, 3);
-            case MOB -> preview.drawMob(graphics, x, 100, 100, line);
         }
     }
 

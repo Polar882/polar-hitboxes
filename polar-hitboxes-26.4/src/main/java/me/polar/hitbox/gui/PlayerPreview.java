@@ -4,20 +4,11 @@ import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,13 +37,7 @@ class PlayerPreview {
     private static Identifier block = blockTexture("diamond_block");
 
     private CompletableFuture<Optional<PlayerSkin>> lookup;
-    private static final List<String> PREVIEW_MOBS = List.of(
-            "cow", "pig", "sheep", "chicken", "zombie", "skeleton", "creeper", "spider", "enderman", "villager",
-            "wolf", "iron_golem", "blaze", "witch", "fox", "bee", "frog", "goat", "panda");
-    private static EntityType<?> mob;
-
     private float scale = SCALE;
-    private Entity mobModel;
     private float centerX;
     private float feetY;
 
@@ -115,57 +100,6 @@ class PlayerPreview {
         box(graphics, style, true, half, half * 2);
         spinningBlock(graphics, size);
         box(graphics, style, false, half, half * 2);
-    }
-
-    static void shuffleMob() {
-        List<EntityType<?>> choices = MobList.all().stream()
-                .filter(type -> type != mob
-                        && PREVIEW_MOBS.contains(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath()))
-                .toList();
-        mob = choices.get(ThreadLocalRandom.current().nextInt(choices.size()));
-    }
-
-    void drawMob(GuiGraphicsExtractor graphics, int x, int y, int size, HitboxConfig.Line style) {
-        Minecraft client = Minecraft.getInstance();
-        if (mob == null) {
-            shuffleMob();
-        }
-        if (client.level != null && (mobModel == null || mobModel.getType() != mob)) {
-            mobModel = mob.create(client.level, EntitySpawnReason.COMMAND);
-        }
-
-        boolean visible = client.level != null && mobModel != null;
-        float width = visible ? mobModel.getBbWidth() : mob.getWidth();
-        float height = visible ? mobModel.getBbHeight() : mob.getHeight();
-
-        this.scale = Math.min(size * 0.5f, size * 0.7f / Math.max(height, width * 1.4f));
-        this.centerX = x;
-        this.feetY = y + (float) (height / 2 * Math.cos(PITCH)) * scale;
-
-        box(graphics, style, true, width / 2, height);
-        if (visible) {
-            model(graphics, client, x - size / 2, y - size / 2, size, height);
-        }
-        box(graphics, style, false, width / 2, height);
-
-        graphics.centeredText(client.font, mob.getDescription(), x, y + size / 2 - 6, 0xFFE8E8EC);
-    }
-
-    private void model(GuiGraphicsExtractor graphics, Minecraft client, int x, int y, int size, float height) {
-        EntityRenderer<? super Entity, ?> renderer = client.getEntityRenderDispatcher().getRenderer(mobModel);
-        EntityRenderState state = renderer.createRenderState(mobModel, 1.0f);
-        state.shadowPieces.clear();
-        state.outlineColor = 0;
-        state.lightCoords = 15728880;
-        if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = 180 - (float) Math.toDegrees(YAW);
-            living.yRot = 0;
-            living.xRot = 0;
-        }
-
-        Quaternionf tilt = new Quaternionf().rotateX((float) -PITCH);
-        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).mul(tilt);
-        graphics.entity(state, scale, new Vector3f(0, height / 2, 0), rotation, tilt, x, y, x + size, y + size);
     }
 
     private void spinningBlock(GuiGraphicsExtractor graphics, float size) {
