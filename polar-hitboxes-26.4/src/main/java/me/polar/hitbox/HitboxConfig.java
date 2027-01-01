@@ -49,6 +49,11 @@ public class HitboxConfig {
         public float speed = 1.0f;
         public int[] palette;
         public String paletteName;
+        public int range;
+
+        public int range(int max) {
+            return range <= 0 ? max : Math.min(range, max);
+        }
 
         private Line() {
         }

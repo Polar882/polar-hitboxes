@@ -27,6 +27,9 @@ class PlayerPreview {
     private static final float HEIGHT = 1.8f * PIXELS_PER_BLOCK;
     private static final float EYES = 1.62f * PIXELS_PER_BLOCK;
 
+    private static final Identifier DIAMOND =
+            Identifier.fromNamespaceAndPath("minecraft", "textures/item/diamond.png");
+
     private CompletableFuture<Optional<PlayerSkin>> lookup;
     private float centerX;
     private float feetY;
@@ -62,12 +65,45 @@ class PlayerPreview {
         }
     }
 
-    void drawItem(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line style) {
+    void drawItem(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line style, float size) {
         this.centerX = centerX;
         this.feetY = feetY;
-        float half = 0.125f * PIXELS_PER_BLOCK * 3;
-        box(graphics, style, true, half, half * 2);
-        box(graphics, style, false, half, half * 2);
+        float half = 0.125f * PIXELS_PER_BLOCK * size;
+
+        if (style != null) {
+            box(graphics, style, true, half, half * 2);
+        }
+        diamond(graphics, size);
+        if (style != null) {
+            box(graphics, style, false, half, half * 2);
+        }
+    }
+
+    private void diamond(GuiGraphicsExtractor graphics, float size) {
+        double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
+        float half = 0.25f * PIXELS_PER_BLOCK * size;
+        float middle = (0.2f + 0.05f * (float) Math.sin(time * 2)) * PIXELS_PER_BLOCK * size;
+        float x = half * (float) Math.cos(time);
+        float z = half * (float) Math.sin(time);
+
+        float[] topLeft = project(-x, middle + half, z);
+        float[] topRight = project(x, middle + half, -z);
+        float[] bottomLeft = project(-x, middle - half, z);
+        if (topRight[0] < topLeft[0]) {
+            topLeft = project(x, middle + half, -z);
+            topRight = project(-x, middle + half, z);
+            bottomLeft = project(x, middle - half, -z);
+        }
+
+        int pixels = 16 * DETAIL;
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.mul(new Matrix3x2f(
+                (topRight[0] - topLeft[0]) / pixels, (topRight[1] - topLeft[1]) / pixels,
+                (bottomLeft[0] - topLeft[0]) / pixels, (bottomLeft[1] - topLeft[1]) / pixels,
+                topLeft[0], topLeft[1]));
+        graphics.blit(GuiPipeline.TEXTURED, DIAMOND, 0, 0, 0, 0, pixels, pixels, pixels, pixels);
+        pose.popMatrix();
     }
 
     private void player(GuiGraphicsExtractor graphics) {

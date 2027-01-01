@@ -12,12 +12,25 @@ class GradientScreen extends BaseScreen {
 
     private final EffectScreen effects;
     private final Target target;
-    private final List<Integer> colors = new ArrayList<>(List.of(0xFF2A9D, 0x00E5FF));
+    private final List<Integer> colors = new ArrayList<>();
+    private final HitboxConfig.Gradient editing;
+    private String name;
     private final HitboxConfig.Line draft;
     private int selected;
 
-    GradientScreen(EffectScreen effects, Target target) {
-        super(effects, "Custom Gradient");
+    GradientScreen(EffectScreen effects, Target target, HitboxConfig.Gradient editing) {
+        super(effects, editing == null ? "New Gradient" : "Edit Gradient");
+        this.editing = editing;
+        if (editing == null) {
+            this.name = freeName();
+            colors.add(0xFF2A9D);
+            colors.add(0x00E5FF);
+        } else {
+            this.name = editing.name;
+            for (int color : editing.colors) {
+                colors.add(color);
+            }
+        }
         this.effects = effects;
         this.target = target;
 
@@ -32,16 +45,17 @@ class GradientScreen extends BaseScreen {
     @Override
     protected void build() {
         int left = left();
+        addName(left, 16, 200, name, value -> name = value);
 
         for (int i = 0; i < colors.size(); i++) {
             int index = i;
-            addColorSlot(left + i * 41, 18, 37, () -> colors.get(index), () -> selected == index, () -> {
+            addColorSlot(left + i * 41, 40, 37, () -> colors.get(index), () -> selected == index, () -> {
                 selected = index;
                 rebuildWidgets();
             });
         }
         if (colors.size() < MAX_COLORS) {
-            addButton("+", left + colors.size() * 41, 18, 37, () -> {
+            addButton("+", left + colors.size() * 41, 40, 37, () -> {
                 colors.add(0xFFFFFF);
                 selected = colors.size() - 1;
                 update();
@@ -49,11 +63,11 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addPicker(left, 44, 70, () -> colors.get(selected), this::setColor);
-        addHex(left, 120, 200, () -> colors.get(selected), this::setColor);
+        addPicker(left, 64, 50, () -> colors.get(selected), this::setColor);
+        addHex(left, 118, 200, () -> colors.get(selected), this::setColor);
 
         if (colors.size() > 2) {
-            addButton("Remove this color", left, 154, 200, () -> {
+            addButton("Remove this color", left, 152, 200, () -> {
                 colors.remove(selected);
                 selected = Math.min(selected, colors.size() - 1);
                 update();
@@ -61,8 +75,8 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addButton("Save", left, 180, 98, this::saveGradient);
-        addButton("Cancel", left + 102, 180, 98, this::onClose);
+        addButton("Save", left, 178, 98, this::saveGradient);
+        addButton("Cancel", left + 102, 178, 98, this::onClose);
     }
 
     private void setColor(int color) {
@@ -76,24 +90,50 @@ class GradientScreen extends BaseScreen {
 
     private void saveGradient() {
         HitboxConfig config = HitboxConfig.get();
-        int number = 1;
-        while (exists("Custom " + number)) {
-            number++;
+        String wanted = name.trim();
+        if (wanted.isEmpty()) {
+            wanted = editing == null ? freeName() : editing.name;
         }
-        String name = "Custom " + number;
-        config.gradients.add(new HitboxConfig.Gradient(name, draft.palette.clone()));
+        String unique = wanted;
+        for (int number = 2; taken(unique); number++) {
+            unique = wanted + " " + number;
+        }
 
-        HitboxConfig.Line line = target.line();
-        line.effect = Effect.CUSTOM;
-        line.palette = draft.palette.clone();
-        line.paletteName = name;
+        if (editing == null) {
+            config.gradients.add(new HitboxConfig.Gradient(unique, draft.palette.clone()));
+            apply(target.line(), unique);
+        } else {
+            for (Target each : Target.values()) {
+                HitboxConfig.Line line = each.line();
+                if (line.effect() == Effect.CUSTOM && editing.name.equals(line.paletteName)) {
+                    apply(line, unique);
+                }
+            }
+            editing.name = unique;
+            editing.colors = draft.palette.clone();
+        }
 
         effects.showCustom();
         onClose();
     }
 
-    private static boolean exists(String name) {
-        return HitboxConfig.get().gradients.stream().anyMatch(gradient -> gradient.name.equals(name));
+    private void apply(HitboxConfig.Line line, String paletteName) {
+        line.effect = Effect.CUSTOM;
+        line.palette = draft.palette.clone();
+        line.paletteName = paletteName;
+    }
+
+    private boolean taken(String candidate) {
+        return HitboxConfig.get().gradients.stream()
+                .anyMatch(gradient -> gradient != editing && gradient.name.equals(candidate));
+    }
+
+    private String freeName() {
+        int number = 1;
+        while (taken("Custom " + number)) {
+            number++;
+        }
+        return "Custom " + number;
     }
 
     @Override

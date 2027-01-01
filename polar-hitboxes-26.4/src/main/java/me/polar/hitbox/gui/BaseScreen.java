@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
@@ -28,6 +29,7 @@ abstract class BaseScreen extends Screen {
     private static final int OFF = 0xFFFF6B6B;
 
     private EditBox hex;
+    private EditBox nameBox;
     private IntSupplier hexColor;
     private int hexX;
     private int hexY;
@@ -53,6 +55,7 @@ abstract class BaseScreen extends Screen {
         controls.clear();
         active = null;
         hex = null;
+        nameBox = null;
         build();
     }
 
@@ -61,11 +64,18 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addButton(String text, int x, int y, int w, Runnable action) {
+        addButton(null, text, x, y, w, action);
+    }
+
+    protected void addButton(Icon icon, String text, int x, int y, int w, Runnable action) {
         controls.add(new Control(x, y, w) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 frame(graphics, this, hovered, false);
-                graphics.centeredText(font, text, x + w / 2, y + 6, TEXT);
+                if (icon != null) {
+                    icon.draw(graphics, x + 7, y + 4, ACCENT);
+                }
+                graphics.centeredText(font, text, x + w / 2 + (icon != null && w < 150 ? 7 : 0), y + 6, TEXT);
             }
 
             @Override
@@ -76,13 +86,20 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addToggle(String name, int x, int y, int w, BooleanSupplier value, Runnable flip) {
+        addToggle(null, name, x, y, w, value, flip);
+    }
+
+    protected void addToggle(Icon icon, String name, int x, int y, int w, BooleanSupplier value, Runnable flip) {
         controls.add(new Control(x, y, w) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 frame(graphics, this, hovered, false);
                 boolean on = value.getAsBoolean();
                 String state = on ? "ON" : "OFF";
-                graphics.text(font, name, x + 8, y + 6, TEXT, false);
+                if (icon != null) {
+                    icon.draw(graphics, x + 7, y + 4, on ? ACCENT : MUTED);
+                }
+                graphics.text(font, name, x + (icon != null ? 24 : 8), y + 6, TEXT, false);
                 graphics.text(font, state, x + w - 8 - font.width(state), y + 6, on ? ON : OFF, false);
             }
 
@@ -93,8 +110,39 @@ abstract class BaseScreen extends Screen {
         });
     }
 
+    protected void addTab(String label, int x, int y, int w, boolean selected, Runnable action) {
+        controls.add(new Control(x, y, w) {
+            @Override
+            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
+                if (selected) {
+                    graphics.fill(x, y, x + w, y + 20, ACCENT);
+                    graphics.text(font, label, x + (w - font.width(label)) / 2, y + 6, 0xFF101014, false);
+                } else {
+                    frame(graphics, this, hovered, false);
+                    graphics.centeredText(font, label, x + w / 2, y + 6, MUTED);
+                }
+            }
+
+            @Override
+            void press(double mx) {
+                action.run();
+            }
+        });
+    }
+
     protected void addSlider(String name, String unit, int x, int y, double min, double max, double step,
                              double current, DoubleConsumer setter) {
+        addSlider(name, unit, null, x, y, min, max, step, current, setter);
+    }
+
+    protected void addRange(HitboxConfig.Line line, int x, int y) {
+        int max = minecraft.options.getEffectiveRenderDistance() * 16;
+        addSlider("Render distance", " blocks", "Max", x, y, 8, max, 8, line.range(max),
+                v -> line.range = v >= max ? 0 : (int) v);
+    }
+
+    private void addSlider(String name, String unit, String maxText, int x, int y, double min, double max,
+                           double step, double current, DoubleConsumer setter) {
         controls.add(new Control(x, y, 200) {
             private double value = Math.clamp(current, min, max);
 
@@ -106,7 +154,8 @@ abstract class BaseScreen extends Screen {
                 graphics.fill(knob, y + 1, knob + 2, y + 19, ACCENT);
                 String number = step < 1 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf((int) value);
                 graphics.text(font, name, x + 8, y + 6, TEXT, false);
-                graphics.text(font, number + unit, x + w - 8 - font.width(number + unit), y + 6, TEXT, false);
+                String shown = maxText != null && value >= max ? maxText : number + unit;
+                graphics.text(font, shown, x + w - 8 - font.width(shown), y + 6, TEXT, false);
             }
 
             @Override
@@ -213,6 +262,15 @@ abstract class BaseScreen extends Screen {
         });
     }
 
+    protected void addName(int x, int y, int w, String value, Consumer<String> setter) {
+        nameBox = new EditBox(font, x + 8, y + 6, w - 16, 10, Component.literal("Name"));
+        nameBox.setBordered(false);
+        nameBox.setMaxLength(10);
+        nameBox.setValue(value);
+        nameBox.setResponder(setter);
+        addRenderableWidget(nameBox);
+    }
+
     protected void addHex(int x, int y, int w, IntSupplier get, IntConsumer set) {
         hexColor = get;
         hexX = x;
@@ -244,7 +302,7 @@ abstract class BaseScreen extends Screen {
         switch (target) {
             case BOX -> preview.draw(graphics, x, 164, line, null);
             case LOOK -> preview.draw(graphics, x, 164, null, line);
-            case ITEM -> preview.drawItem(graphics, x, 120, line);
+            case ITEM -> preview.drawItem(graphics, x, 130, line, 3);
         }
     }
 
@@ -268,6 +326,12 @@ abstract class BaseScreen extends Screen {
         if (hex != null) {
             graphics.fill(hexX, hexY, hexX + hexWidth, hexY + 20, BORDER);
             graphics.fill(hexX + 1, hexY + 1, hexX + hexWidth - 1, hexY + 19, SURFACE);
+        }
+        if (nameBox != null) {
+            int x = nameBox.getX() - 8;
+            int y = nameBox.getY() - 6;
+            graphics.fill(x, y, x + nameBox.getWidth() + 16, y + 20, BORDER);
+            graphics.fill(x + 1, y + 1, x + nameBox.getWidth() + 15, y + 19, SURFACE);
         }
         super.extractRenderState(graphics);
     }

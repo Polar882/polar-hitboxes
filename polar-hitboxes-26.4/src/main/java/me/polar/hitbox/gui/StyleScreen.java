@@ -24,20 +24,22 @@ class StyleScreen extends BaseScreen {
                 () -> minecraft.gui.setScreen(new EffectScreen(this, target)));
 
         if (line.effect() == Effect.STATIC) {
-            addPicker(left, 42, 70, () -> line.color, color -> line.color = color);
-            addHex(left, 116, 200, () -> line.color, color -> line.color = color);
+            addPicker(left, 42, 50, () -> line.color, color -> line.color = color);
+            addHex(left, 96, 200, () -> line.color, color -> line.color = color);
         }
 
-        addSlider("Opacity", "%", left, 140, 5, 100, 1, Math.round(line.opacity / 2.55f),
+        addSlider("Opacity", "%", left, 120, 5, 100, 1, Math.round(line.opacity / 2.55f),
                 v -> line.opacity = (int) Math.round(v * 2.55));
-        addSlider("Line width", "", left, 162, 0.5, 5, 0.5, line.width(),
+        addSlider("Line width", "", left, 142, 0.5, 5, 0.5, line.width(),
                 v -> line.width = (float) v);
 
+        addRange(line, left, 164);
+
         if (target == Target.LOOK) {
-            addSlider("Length", "", left, 184, 0.5, 6, 0.5, config.directionLength,
+            addSlider("Length", "", left, 186, 0.5, 6, 0.5, config.directionLength,
                     v -> config.directionLength = (float) v);
-            addToggle("Arrow", left, 206, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
-            addButton("Done", left + 102, 206, 98, this::onClose);
+            addToggle("Arrow", left, 210, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
+            addButton("Done", left + 102, 210, 98, this::onClose);
         } else {
             addButton("Done", left, 190, 200, this::onClose);
         }
@@ -46,7 +48,7 @@ class StyleScreen extends BaseScreen {
     @Override
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
         if (target.line().effect() != Effect.STATIC) {
-            graphics.centeredText(font, "Colors are set by the effect", left() + 100, 76, MUTED);
+            graphics.centeredText(font, "Colors are set by the effect", left() + 100, 66, MUTED);
         }
     }
 

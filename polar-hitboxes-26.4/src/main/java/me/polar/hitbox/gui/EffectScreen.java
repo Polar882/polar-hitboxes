@@ -13,6 +13,7 @@ class EffectScreen extends BaseScreen {
 
     private final Target target;
     private boolean customTab;
+    private HitboxConfig.Gradient deleting;
 
     EffectScreen(Screen parent, Target target) {
         super(parent, "Choose Effect");
@@ -29,8 +30,17 @@ class EffectScreen extends BaseScreen {
         HitboxConfig.Line line = target.line();
         int left = left();
 
-        addButton(customTab ? "Built-in" : "[ Built-in ]", left, 16, 98, () -> tab(false));
-        addButton(customTab ? "[ Custom ]" : "Custom", left + 102, 16, 98, () -> tab(true));
+        if (deleting != null) {
+            addButton("Yes, delete", left, 110, 98, this::delete);
+            addButton("Cancel", left + 102, 110, 98, () -> {
+                deleting = null;
+                rebuildWidgets();
+            });
+            return;
+        }
+
+        addTab("Built-in", left, 16, 98, !customTab, () -> tab(false));
+        addTab("Custom", left + 102, 16, 98, customTab, () -> tab(true));
 
         if (customTab) {
             buildCustom(line);
@@ -76,18 +86,40 @@ class EffectScreen extends BaseScreen {
         if (saved.size() < MAX_CUSTOM) {
             int slot = saved.size();
             addButton("+ New", column(slot), row(slot), 66,
-                    () -> minecraft.gui.setScreen(new GradientScreen(this, target)));
+                    () -> minecraft.gui.setScreen(new GradientScreen(this, target, null)));
         }
 
         for (HitboxConfig.Gradient gradient : saved) {
             if (isSelected(line, gradient)) {
-                addButton("Delete " + gradient.name, left(), 194, 200, () -> {
-                    saved.remove(gradient);
-                    line.effect = Effect.STATIC;
+                addButton("Edit", left(), 194, 98,
+                        () -> minecraft.gui.setScreen(new GradientScreen(this, target, gradient)));
+                addButton("Delete", left() + 102, 194, 98, () -> {
+                    deleting = gradient;
                     rebuildWidgets();
                 });
                 break;
             }
+        }
+    }
+
+    private void delete() {
+        HitboxConfig config = HitboxConfig.get();
+        config.gradients.remove(deleting);
+        for (Target each : Target.values()) {
+            HitboxConfig.Line line = each.line();
+            if (line.effect() == Effect.CUSTOM && deleting.name.equals(line.paletteName)) {
+                line.effect = Effect.STATIC;
+            }
+        }
+        deleting = null;
+        rebuildWidgets();
+    }
+
+    @Override
+    protected void drawBackdrop(GuiGraphicsExtractor graphics) {
+        if (deleting != null) {
+            graphics.centeredText(font, "Delete " + deleting.name + "?", left() + 100, 74, TEXT);
+            graphics.centeredText(font, "This can't be undone.", left() + 100, 90, MUTED);
         }
     }
 

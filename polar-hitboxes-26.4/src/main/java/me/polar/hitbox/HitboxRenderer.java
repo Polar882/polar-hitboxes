@@ -28,13 +28,18 @@ public final class HitboxRenderer {
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 
         if (config.showItems) {
+            int itemRange = config.items.range(client.options.getEffectiveRenderDistance() * 16);
             for (Entity entity : client.level.entitiesForRendering()) {
-                if (entity instanceof ItemEntity && !entity.isInvisible()) {
+                if (entity instanceof ItemEntity && !entity.isInvisible()
+                        && entity.position().distanceTo(client.getCameraEntity().position()) <= itemRange) {
                     Vec3 offset = entity.getPosition(partialTick).subtract(entity.position());
                     box(entity.getBoundingBox().move(offset), config.items);
                 }
             }
         }
+
+        int maxRange = client.options.getEffectiveRenderDistance() * 16;
+        Vec3 viewer = client.getCameraEntity().position();
 
         for (Player player : client.level.players()) {
             if (player.isInvisible() || player.isSpectator()) {
@@ -48,9 +53,12 @@ public final class HitboxRenderer {
             }
 
             Vec3 offset = player.getPosition(partialTick).subtract(player.position());
-            box(player.getBoundingBox().move(offset), config.box);
+            double distance = player.position().distanceTo(viewer);
+            if (distance <= config.box.range(maxRange)) {
+                box(player.getBoundingBox().move(offset), config.box);
+            }
 
-            if (config.showDirection) {
+            if (config.showDirection && distance <= config.direction.range(maxRange)) {
                 Vec3 start = player.getEyePosition(partialTick);
                 Vec3 end = start.add(player.getViewVector(partialTick).scale(config.directionLength));
                 int color = config.direction.argb(0.6);
