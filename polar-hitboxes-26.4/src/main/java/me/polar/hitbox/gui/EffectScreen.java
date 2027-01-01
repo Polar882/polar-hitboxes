@@ -31,8 +31,8 @@ class EffectScreen extends BaseScreen {
         int left = left();
 
         if (deleting != null) {
-            addButton("Yes, delete", left, 110, 98, this::delete);
-            addButton("Cancel", left + 102, 110, 98, () -> {
+            addFilledButton("Yes, delete", left, 110, 98, 0xFF9E2B2B, this::delete);
+            addFilledButton("Cancel", left + 102, 110, 98, 0xFF2E7D4A, () -> {
                 deleting = null;
                 rebuildWidgets();
             });
@@ -49,7 +49,11 @@ class EffectScreen extends BaseScreen {
                 if (effect == Effect.CUSTOM) {
                     continue;
                 }
-                addEffect(effect.label, effect, null, line, column(effect.ordinal()), row(effect.ordinal()), 66,
+                boolean wide = effect == Effect.STATIC;
+                int index = effect.ordinal() - 1;
+                int x = wide ? left : column(index);
+                int y = wide ? 38 : 62 + (index / 3) * 19;
+                addEffect(effect.label, effect, null, line, x, y, wide ? 200 : 66,
                         () -> line.effect() == effect, () -> {
                             line.effect = effect;
                             rebuildWidgets();
@@ -58,14 +62,14 @@ class EffectScreen extends BaseScreen {
         }
 
         if (line.effect() == Effect.STATIC && !customTab) {
-            addPicker(left, 173, 37, () -> line.color, color -> line.color = color);
-            addHex(left, 214, 120, () -> line.color, color -> line.color = color);
-            addButton("Done", left + 124, 214, 76, this::onClose);
+            addPicker(left, 178, 31, () -> line.color, color -> line.color = color);
+            addHex(left, 212, 120, () -> line.color, color -> line.color = color);
+            addButton("Done", left + 124, 212, 76, this::onClose);
         } else {
             if (line.effect() != Effect.STATIC) {
-                addSlider("Speed", "x", left, 174, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
+                addSlider("Speed", "x", left, customTab ? 166 : 182, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
             }
-            addButton("Done", left, 214, 200, this::onClose);
+            addButton("Done", left, customTab ? 214 : 212, 200, this::onClose);
         }
     }
 
@@ -91,9 +95,9 @@ class EffectScreen extends BaseScreen {
 
         for (HitboxConfig.Gradient gradient : saved) {
             if (isSelected(line, gradient)) {
-                addButton("Edit", left(), 194, 98,
+                addButton("Edit", left(), 190, 98,
                         () -> minecraft.gui.setScreen(new GradientScreen(this, target, gradient)));
-                addButton("Delete", left() + 102, 194, 98, () -> {
+                addButton("Delete", left() + 102, 190, 98, () -> {
                     deleting = gradient;
                     rebuildWidgets();
                 });

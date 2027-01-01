@@ -11,30 +11,54 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
 
 class PlayerPreview {
     private static final float SCALE = 3.5f;
     private static final int DETAIL = 8;
     private static final double YAW = Math.toRadians(30);
-    private static final double PITCH = Math.toRadians(15);
+    private static final double PITCH = Math.toRadians(8);
 
     private static final float PIXELS_PER_BLOCK = 16 / 0.9375f;
     private static final float HALF_WIDTH = 0.3f * PIXELS_PER_BLOCK;
-    private static final float HEIGHT = 1.8f * PIXELS_PER_BLOCK;
+    private static final float HEIGHT = 34.5f;
     private static final float EYES = 1.62f * PIXELS_PER_BLOCK;
 
-    private static final Identifier DIAMOND =
-            Identifier.fromNamespaceAndPath("minecraft", "textures/item/diamond.png");
+    private static final String[] BLOCKS = {
+            "stone", "cobblestone", "dirt", "oak_planks", "cherry_planks", "bricks", "obsidian", "netherrack",
+            "glowstone", "sponge", "bedrock", "end_stone", "blue_ice", "iron_block", "gold_block",
+            "diamond_block", "emerald_block", "lapis_block", "redstone_block", "amethyst_block"
+    };
+    private static Identifier block = blockTexture("diamond_block");
 
     private CompletableFuture<Optional<PlayerSkin>> lookup;
     private float centerX;
     private float feetY;
 
     private record Part(float x, float y, float z, int w, int h, int d, int u, int v, float inflate) {
+    }
+
+    private record Limb(Part base, Part layer, float pivot, int swing) {
+    }
+
+    static void shuffleBlock() {
+        Identifier previous = block;
+        while (block.equals(previous)) {
+            block = blockTexture(BLOCKS[ThreadLocalRandom.current().nextInt(BLOCKS.length)]);
+        }
+    }
+
+    private static Identifier blockTexture(String name) {
+        return Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + name + ".png");
+    }
+
+    private static double seconds() {
+        return System.currentTimeMillis() % 1_000_000 / 1000.0;
     }
 
     private PlayerSkin skin() {
@@ -70,92 +94,114 @@ class PlayerPreview {
         this.feetY = feetY;
         float half = 0.125f * PIXELS_PER_BLOCK * size;
 
-        if (style != null) {
-            box(graphics, style, true, half, half * 2);
-        }
-        diamond(graphics, size);
-        if (style != null) {
-            box(graphics, style, false, half, half * 2);
-        }
+        box(graphics, style, true, half, half * 2);
+        spinningBlock(graphics, size);
+        box(graphics, style, false, half, half * 2);
     }
 
-    private void diamond(GuiGraphicsExtractor graphics, float size) {
-        double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
-        float half = 0.25f * PIXELS_PER_BLOCK * size;
-        float middle = (0.2f + 0.05f * (float) Math.sin(time * 2)) * PIXELS_PER_BLOCK * size;
-        float x = half * (float) Math.cos(time);
-        float z = half * (float) Math.sin(time);
+    private void spinningBlock(GuiGraphicsExtractor graphics, float size) {
+        double time = seconds();
+        float half = 0.125f * PIXELS_PER_BLOCK * size;
+        float middle = (0.17f + 0.04f * (float) Math.sin(time * 2)) * PIXELS_PER_BLOCK * size;
+        float cos = (float) Math.cos(time);
+        float sin = (float) Math.sin(time);
+        Vertex vertex = (x, y, z) -> project(x * cos + z * sin, y, z * cos - x * sin);
 
-        float[] topLeft = project(-x, middle + half, z);
-        float[] topRight = project(x, middle + half, -z);
-        float[] bottomLeft = project(-x, middle - half, z);
-        if (topRight[0] < topLeft[0]) {
-            topLeft = project(x, middle + half, -z);
-            topRight = project(-x, middle + half, z);
-            bottomLeft = project(x, middle - half, -z);
-        }
-
-        int pixels = 16 * DETAIL;
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.mul(new Matrix3x2f(
-                (topRight[0] - topLeft[0]) / pixels, (topRight[1] - topLeft[1]) / pixels,
-                (bottomLeft[0] - topLeft[0]) / pixels, (bottomLeft[1] - topLeft[1]) / pixels,
-                topLeft[0], topLeft[1]));
-        graphics.blit(GuiPipeline.TEXTURED, DIAMOND, 0, 0, 0, 0, pixels, pixels, pixels, pixels);
-        pose.popMatrix();
+        int[][] uv = new int[6][];
+        Arrays.fill(uv, new int[]{0, 0, 16, 16});
+        faces(graphics, block, 16, uv, -half, middle - half, -half, half, middle + half, half, vertex, true);
     }
 
     private void player(GuiGraphicsExtractor graphics) {
         PlayerSkin skin = skin();
         Identifier texture = skin.body().texturePath();
         int arm = skin.model().name().equals("SLIM") ? 3 : 4;
+        double swing = Math.sin(seconds() * 1.6) * Math.toRadians(14);
 
-        List<Part[]> parts = new ArrayList<>();
-        parts.add(new Part[]{new Part(-4, 24, -4, 8, 8, 8, 0, 0, 0), new Part(-4, 24, -4, 8, 8, 8, 32, 0, 0.5f)});
-        parts.add(new Part[]{new Part(-4, 12, -2, 8, 12, 4, 16, 16, 0), new Part(-4, 12, -2, 8, 12, 4, 16, 32, 0.25f)});
-        parts.add(new Part[]{new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 16, 0), new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 32, 0.25f)});
-        parts.add(new Part[]{new Part(4, 12, -2, arm, 12, 4, 32, 48, 0), new Part(4, 12, -2, arm, 12, 4, 48, 48, 0.25f)});
-        parts.add(new Part[]{new Part(-4, 0, -2, 4, 12, 4, 0, 16, 0), new Part(-4, 0, -2, 4, 12, 4, 0, 32, 0.25f)});
-        parts.add(new Part[]{new Part(0, 0, -2, 4, 12, 4, 16, 48, 0), new Part(0, 0, -2, 4, 12, 4, 0, 48, 0.25f)});
-        parts.sort(Comparator.comparingDouble(p -> depth(p[0])));
+        List<Limb> limbs = new ArrayList<>();
+        limbs.add(new Limb(new Part(-4, 24, -4, 8, 8, 8, 0, 0, 0),
+                new Part(-4, 24, -4, 8, 8, 8, 32, 0, 0.5f), 24, 0));
+        limbs.add(new Limb(new Part(-4, 12, -2, 8, 12, 4, 16, 16, 0),
+                new Part(-4, 12, -2, 8, 12, 4, 16, 32, 0.25f), 24, 0));
+        limbs.add(new Limb(new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 16, 0),
+                new Part(-4 - arm, 12, -2, arm, 12, 4, 40, 32, 0.25f), 22, 1));
+        limbs.add(new Limb(new Part(4, 12, -2, arm, 12, 4, 32, 48, 0),
+                new Part(4, 12, -2, arm, 12, 4, 48, 48, 0.25f), 22, -1));
+        limbs.add(new Limb(new Part(-4, 0, -2, 4, 12, 4, 0, 16, 0),
+                new Part(-4, 0, -2, 4, 12, 4, 0, 32, 0.25f), 12, -1));
+        limbs.add(new Limb(new Part(0, 0, -2, 4, 12, 4, 16, 48, 0),
+                new Part(0, 0, -2, 4, 12, 4, 0, 48, 0.25f), 12, 1));
+        limbs.sort(Comparator.comparingDouble(limb -> depth(limb.base)));
 
-        for (Part[] layers : parts) {
-            for (Part part : layers) {
-                cuboid(graphics, texture, part);
-            }
+        for (Limb limb : limbs) {
+            float cos = (float) Math.cos(swing * limb.swing);
+            float sin = (float) Math.sin(swing * limb.swing);
+            Vertex vertex = (x, y, z) -> project(x,
+                    limb.pivot + (y - limb.pivot) * cos - z * sin,
+                    (y - limb.pivot) * sin + z * cos);
+
+            cuboid(graphics, texture, limb.base, vertex);
+            cuboid(graphics, texture, limb.layer, vertex);
         }
     }
 
-    private void cuboid(GuiGraphicsExtractor graphics, Identifier texture, Part p) {
-        float x0 = p.x - p.inflate;
-        float x1 = p.x + p.w + p.inflate;
-        float y0 = p.y - p.inflate;
-        float y1 = p.y + p.h + p.inflate;
-        float z0 = p.z - p.inflate;
-        float z1 = p.z + p.d + p.inflate;
-
-        face(graphics, texture, p.u, p.v + p.d, p.d, p.h,
-                project(x0, y1, z0), project(x0, y1, z1), project(x0, y0, z0));
-        face(graphics, texture, p.u + p.d, p.v + p.d, p.w, p.h,
-                project(x0, y1, z1), project(x1, y1, z1), project(x0, y0, z1));
-        face(graphics, texture, p.u + p.d, p.v, p.w, p.d,
-                project(x0, y1, z0), project(x1, y1, z0), project(x0, y1, z1));
+    private void cuboid(GuiGraphicsExtractor graphics, Identifier texture, Part p, Vertex vertex) {
+        int[][] uv = {
+                {p.u, p.v + p.d, p.d, p.h},
+                {p.u + p.d, p.v + p.d, p.w, p.h},
+                {p.u + p.d + p.w, p.v + p.d, p.d, p.h},
+                {p.u + 2 * p.d + p.w, p.v + p.d, p.w, p.h},
+                {p.u + p.d, p.v, p.w, p.d},
+                {p.u + p.d + p.w, p.v, p.w, p.d}
+        };
+        faces(graphics, texture, 64, uv,
+                p.x - p.inflate, p.y - p.inflate, p.z - p.inflate,
+                p.x + p.w + p.inflate, p.y + p.h + p.inflate, p.z + p.d + p.inflate,
+                vertex, false);
     }
 
-    private void face(GuiGraphicsExtractor graphics, Identifier texture, int u, int v, int w, int h,
-                      float[] topLeft, float[] topRight, float[] bottomLeft) {
-        int width = w * DETAIL;
-        int height = h * DETAIL;
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.mul(new Matrix3x2f(
-                (topRight[0] - topLeft[0]) / width, (topRight[1] - topLeft[1]) / width,
-                (bottomLeft[0] - topLeft[0]) / height, (bottomLeft[1] - topLeft[1]) / height,
-                topLeft[0], topLeft[1]));
-        graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, u * DETAIL, v * DETAIL, width, height,
-                64 * DETAIL, 64 * DETAIL);
-        pose.popMatrix();
+    private void faces(GuiGraphicsExtractor graphics, Identifier texture, int textureSize, int[][] uv,
+                       float x0, float y0, float z0, float x1, float y1, float z1,
+                       Vertex vertex, boolean shaded) {
+        float[][][] corners = {
+                {vertex.at(x0, y1, z0), vertex.at(x0, y1, z1), vertex.at(x0, y0, z0)},
+                {vertex.at(x0, y1, z1), vertex.at(x1, y1, z1), vertex.at(x0, y0, z1)},
+                {vertex.at(x1, y1, z1), vertex.at(x1, y1, z0), vertex.at(x1, y0, z1)},
+                {vertex.at(x1, y1, z0), vertex.at(x0, y1, z0), vertex.at(x1, y0, z0)},
+                {vertex.at(x0, y1, z0), vertex.at(x1, y1, z0), vertex.at(x0, y1, z1)},
+                {vertex.at(x0, y0, z1), vertex.at(x1, y0, z1), vertex.at(x0, y0, z0)}
+        };
+        int[] shade = {0x50000000, 0x28000000, 0x50000000, 0x28000000, 0, 0x70000000};
+
+        for (int i = 0; i < 6; i++) {
+            float[] topLeft = corners[i][0];
+            float[] topRight = corners[i][1];
+            float[] bottomLeft = corners[i][2];
+            float facing = (topRight[0] - topLeft[0]) * (bottomLeft[1] - topLeft[1])
+                    - (topRight[1] - topLeft[1]) * (bottomLeft[0] - topLeft[0]);
+            if (facing <= 0) {
+                continue;
+            }
+
+            int width = uv[i][2] * DETAIL;
+            int height = uv[i][3] * DETAIL;
+            Matrix3x2fStack pose = graphics.pose();
+            pose.pushMatrix();
+            pose.mul(new Matrix3x2f(
+                    (topRight[0] - topLeft[0]) / width, (topRight[1] - topLeft[1]) / width,
+                    (bottomLeft[0] - topLeft[0]) / height, (bottomLeft[1] - topLeft[1]) / height,
+                    topLeft[0], topLeft[1]));
+            graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, uv[i][0] * DETAIL, uv[i][1] * DETAIL,
+                    width, height, textureSize * DETAIL, textureSize * DETAIL);
+            if (shaded) {
+                graphics.fill(0, 0, width, height, shade[i]);
+            }
+            pose.popMatrix();
+        }
+    }
+
+    private interface Vertex {
+        float[] at(float x, float y, float z);
     }
 
     private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind,

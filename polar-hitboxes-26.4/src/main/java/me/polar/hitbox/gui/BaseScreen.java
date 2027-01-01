@@ -68,19 +68,46 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addButton(Icon icon, String text, int x, int y, int w, Runnable action) {
+        button(icon, text, x, y, w, TEXT, ACCENT, 0, () -> true, action);
+    }
+
+    protected void addStyleButton(String text, int x, int y, BooleanSupplier usable, Runnable action) {
+        button(Icon.STYLE, text, x, y, 200, TEXT, ACCENT, 0, usable, action);
+    }
+
+    protected void addWarningButton(Icon icon, String text, int x, int y, int w, Runnable action) {
+        button(icon, text, x, y, w, OFF, OFF, 0, () -> true, action);
+    }
+
+    protected void addFilledButton(String text, int x, int y, int w, int fill, Runnable action) {
+        button(null, text, x, y, w, 0xFFFFFFFF, 0xFFFFFFFF, fill, () -> true, action);
+    }
+
+    private void button(Icon icon, String text, int x, int y, int w, int textColor, int iconColor, int fill,
+                        BooleanSupplier usable, Runnable action) {
         controls.add(new Control(x, y, w) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
-                frame(graphics, this, hovered, false);
-                if (icon != null) {
-                    icon.draw(graphics, x + 7, y + 4, ACCENT);
+                boolean active = usable.getAsBoolean();
+                frame(graphics, this, hovered && active, false);
+                if (fill != 0) {
+                    graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+                    if (hovered) {
+                        graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0x30FFFFFF);
+                    }
                 }
-                graphics.centeredText(font, text, x + w / 2 + (icon != null && w < 150 ? 7 : 0), y + 6, TEXT);
+                if (icon != null) {
+                    icon.draw(graphics, x + 7, y + 4, active ? iconColor : BORDER);
+                }
+                graphics.centeredText(font, text, x + w / 2 + (icon != null && w < 150 ? 7 : 0), y + 6,
+                        active ? textColor : 0xFF5A5A62);
             }
 
             @Override
             void press(double mx) {
-                action.run();
+                if (usable.getAsBoolean()) {
+                    action.run();
+                }
             }
         });
     }
@@ -174,13 +201,13 @@ abstract class BaseScreen extends Screen {
 
     protected void addEffect(String label, Effect effect, int[] palette, HitboxConfig.Line line,
                              int x, int y, int w, BooleanSupplier selected, Runnable action) {
-        controls.add(new Control(x, y, w) {
+        controls.add(new Control(x, y, w, 18) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 boolean chosen = selected.getAsBoolean();
                 frame(graphics, this, hovered, chosen);
-                graphics.centeredText(font, label, x + w / 2, y + 4, chosen ? ACCENT : TEXT);
-                swatch(graphics, effect, line.color, palette, line.speed, x + 6, y + 15, w - 12, 2);
+                graphics.centeredText(font, label, x + w / 2, y + 3, chosen ? ACCENT : TEXT);
+                swatch(graphics, effect, line.color, palette, line.speed, x + 6, y + 13, w - 12, 2);
             }
 
             @Override
@@ -309,8 +336,8 @@ abstract class BaseScreen extends Screen {
     private void frame(GuiGraphicsExtractor graphics, Control control, boolean hovered, boolean selected) {
         int x = control.x;
         int y = control.y;
-        graphics.fill(x, y, x + control.w, y + 20, selected ? ACCENT : BORDER);
-        graphics.fill(x + 1, y + 1, x + control.w - 1, y + 19, hovered ? HOVER : SURFACE);
+        graphics.fill(x, y, x + control.w, y + control.h, selected ? ACCENT : BORDER);
+        graphics.fill(x + 1, y + 1, x + control.w - 1, y + control.h - 1, hovered ? HOVER : SURFACE);
     }
 
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
