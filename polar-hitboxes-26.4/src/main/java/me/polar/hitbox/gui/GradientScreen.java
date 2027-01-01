@@ -45,7 +45,7 @@ class GradientScreen extends BaseScreen {
     @Override
     protected void build() {
         int left = left();
-        addName(left, 16, 200, name, value -> name = value);
+        addTextBox(left, 16, 200, name, 10, value -> name = value);
 
         for (int i = 0; i < colors.size(); i++) {
             int index = i;

@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 abstract class BaseScreen extends Screen {
     protected static final int SURFACE = 0xFF1F1F23;
@@ -71,8 +72,8 @@ abstract class BaseScreen extends Screen {
         button(icon, text, x, y, w, TEXT, ACCENT, 0, () -> true, action);
     }
 
-    protected void addStyleButton(String text, int x, int y, BooleanSupplier usable, Runnable action) {
-        button(Icon.STYLE, text, x, y, 200, TEXT, ACCENT, 0, usable, action);
+    protected void addStyleButton(String text, int x, int y, int w, BooleanSupplier usable, Runnable action) {
+        button(Icon.STYLE, text, x, y, w, TEXT, ACCENT, 0, usable, action);
     }
 
     protected void addWarningButton(Icon icon, String text, int x, int y, int w, Runnable action) {
@@ -217,6 +218,44 @@ abstract class BaseScreen extends Screen {
         });
     }
 
+    protected void addListRow(int x, int y, int w, Supplier<String> name, BooleanSupplier value,
+                              BooleanSupplier usable, Runnable action) {
+        controls.add(new Control(x, y, w) {
+            @Override
+            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
+                String label = name.get();
+                if (label == null) {
+                    return;
+                }
+                boolean active = usable.getAsBoolean();
+                boolean on = value.getAsBoolean();
+                String state = on ? "ON" : "OFF";
+                frame(graphics, this, hovered && active, false);
+                graphics.text(font, label, x + 8, y + 6, active ? TEXT : MUTED, false);
+                graphics.text(font, state, x + w - 8 - font.width(state), y + 6,
+                        active ? (on ? ON : OFF) : MUTED, false);
+            }
+
+            @Override
+            void press(double mx) {
+                if (name.get() != null && usable.getAsBoolean()) {
+                    action.run();
+                }
+            }
+        });
+    }
+
+    protected void scrollbar(GuiGraphicsExtractor graphics, int x, int y, int height, int scroll,
+                             int visible, int total) {
+        if (total <= visible) {
+            return;
+        }
+        int thumb = Math.max(8, height * visible / total);
+        int offset = (height - thumb) * scroll / (total - visible);
+        graphics.fill(x, y, x + 3, y + height, SURFACE);
+        graphics.fill(x, y + offset, x + 3, y + offset + thumb, ACCENT);
+    }
+
     protected void addColorSlot(int x, int y, int w, IntSupplier color, BooleanSupplier selected, Runnable action) {
         controls.add(new Control(x, y, w) {
             @Override
@@ -289,10 +328,10 @@ abstract class BaseScreen extends Screen {
         });
     }
 
-    protected void addName(int x, int y, int w, String value, Consumer<String> setter) {
+    protected void addTextBox(int x, int y, int w, String value, int maxLength, Consumer<String> setter) {
         nameBox = new EditBox(font, x + 8, y + 6, w - 16, 10, Component.literal("Name"));
         nameBox.setBordered(false);
-        nameBox.setMaxLength(10);
+        nameBox.setMaxLength(maxLength);
         nameBox.setValue(value);
         nameBox.setResponder(setter);
         addRenderableWidget(nameBox);
@@ -330,6 +369,7 @@ abstract class BaseScreen extends Screen {
             case BOX -> preview.draw(graphics, x, 164, line, null);
             case LOOK -> preview.draw(graphics, x, 164, null, line);
             case ITEM -> preview.drawItem(graphics, x, 130, line, 3);
+            case MOB -> preview.drawMob(graphics, x, 100, 100, line);
         }
     }
 

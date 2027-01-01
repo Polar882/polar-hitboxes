@@ -12,7 +12,10 @@ class EffectScreen extends BaseScreen {
     static final int MAX_CUSTOM = 14;
 
     private final Target target;
+    private static final int ROWS = 6;
+
     private boolean customTab;
+    private int scroll;
     private HitboxConfig.Gradient deleting;
 
     EffectScreen(Screen parent, Target target) {
@@ -45,19 +48,14 @@ class EffectScreen extends BaseScreen {
         if (customTab) {
             buildCustom(line);
         } else {
-            for (Effect effect : Effect.values()) {
-                if (effect == Effect.CUSTOM) {
-                    continue;
-                }
-                boolean wide = effect == Effect.STATIC;
-                int index = effect.ordinal() - 1;
-                int x = wide ? left : column(index);
-                int y = wide ? 38 : 62 + (index / 3) * 19;
-                addEffect(effect.label, effect, null, line, x, y, wide ? 200 : 66,
-                        () -> line.effect() == effect, () -> {
-                            line.effect = effect;
-                            rebuildWidgets();
-                        });
+            addEffect(Effect.STATIC.label, Effect.STATIC, null, line, left, 38, 200,
+                    () -> line.effect() == Effect.STATIC, () -> choose(line, Effect.STATIC));
+
+            List<Effect> effects = animated();
+            for (int i = scroll * 3; i < Math.min(effects.size(), (scroll + ROWS) * 3); i++) {
+                Effect effect = effects.get(i);
+                addEffect(effect.label, effect, null, line, column(i), 62 + (i / 3 - scroll) * 19, 64,
+                        () -> line.effect() == effect, () -> choose(line, effect));
             }
         }
 
@@ -71,6 +69,34 @@ class EffectScreen extends BaseScreen {
             }
             addButton("Done", left, customTab ? 214 : 212, 200, this::onClose);
         }
+    }
+
+    private void choose(HitboxConfig.Line line, Effect effect) {
+        line.effect = effect;
+        rebuildWidgets();
+    }
+
+    private static List<Effect> animated() {
+        return Arrays.stream(Effect.values())
+                .filter(effect -> effect != Effect.STATIC && effect != Effect.CUSTOM)
+                .toList();
+    }
+
+    private static int rows() {
+        return (animated().size() + 2) / 3;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (customTab || deleting != null) {
+            return false;
+        }
+        int next = Math.clamp(scroll - (int) Math.signum(scrollY), 0, rows() - ROWS);
+        if (next != scroll) {
+            scroll = next;
+            rebuildWidgets();
+        }
+        return true;
     }
 
     private void buildCustom(HitboxConfig.Line line) {
@@ -121,6 +147,9 @@ class EffectScreen extends BaseScreen {
 
     @Override
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
+        if (!customTab && deleting == null) {
+            scrollbar(graphics, left() + 196, 62, ROWS * 19 - 1, scroll, ROWS, rows());
+        }
         if (deleting != null) {
             graphics.centeredText(font, "Delete " + deleting.name + "?", left() + 100, 74, TEXT);
             graphics.centeredText(font, "This can't be undone.", left() + 100, 90, MUTED);
@@ -139,7 +168,7 @@ class EffectScreen extends BaseScreen {
     }
 
     private int column(int index) {
-        return left() + (index % 3) * 67;
+        return left() + (index % 3) * 65;
     }
 
     private int row(int index) {

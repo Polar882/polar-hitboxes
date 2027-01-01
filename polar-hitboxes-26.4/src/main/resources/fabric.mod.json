@@ -6,7 +6,8 @@
   "description": "Customizable player hitboxes and look direction, made by Polar.",
   "authors": ["Polar"],
   "contact": {
-    "homepage": "https://modrinth.com/user/Polar"
+    "homepage": "https://modrinth.com/user/Polar",
+    "issues": "https://github.com/Polar882/polar-hitboxes/issues"
   },
   "license": "All Rights Reserved",
   "icon": "assets/polarhitbox/icon.png",

@@ -11,6 +11,7 @@ public class MainScreen extends BaseScreen {
     public MainScreen(Screen parent) {
         super(parent, "Polar Hitboxes");
         PlayerPreview.shuffleBlock();
+        PlayerPreview.shuffleMob();
     }
 
     @Override
@@ -26,19 +27,24 @@ public class MainScreen extends BaseScreen {
             return;
         }
 
-        addToggle(Icon.HITBOX, "Hitbox", x, 16, 200, () -> cfg().enabled, () -> cfg().enabled = !cfg().enabled);
-        addStyleButton("Hitbox style", x, 38, () -> cfg().enabled, () -> open(Target.BOX));
+        addToggle(Icon.HITBOX, "Hitbox", x, 18, 132, () -> cfg().enabled, () -> cfg().enabled = !cfg().enabled);
+        addStyleButton("Style", x + 134, 18, 66, () -> cfg().enabled, () -> open(Target.BOX));
 
-        addToggle(Icon.PLAYER, "Own hitbox (F5)", x, 66, 200, () -> cfg().showOwn, () -> cfg().showOwn = !cfg().showOwn);
+        addToggle(Icon.PLAYER, "Own hitbox (F5)", x, 42, 200, () -> cfg().showOwn, () -> cfg().showOwn = !cfg().showOwn);
 
-        addToggle(Icon.LOOK, "Look direction", x, 94, 200, () -> cfg().showDirection, () -> cfg().showDirection = !cfg().showDirection);
-        addStyleButton("Look direction style", x, 116, () -> cfg().showDirection, () -> open(Target.LOOK));
+        addToggle(Icon.LOOK, "Look direction", x, 68, 132, () -> cfg().showDirection, () -> cfg().showDirection = !cfg().showDirection);
+        addStyleButton("Style", x + 134, 68, 66, () -> cfg().showDirection, () -> open(Target.LOOK));
 
-        addToggle(Icon.ITEM, "Item hitbox", x, 144, 200, () -> cfg().showItems, () -> cfg().showItems = !cfg().showItems);
-        addStyleButton("Item hitbox style", x, 166, () -> cfg().showItems, () -> open(Target.ITEM));
+        addToggle(Icon.ITEM, "Item hitbox", x, 94, 132, () -> cfg().showItems, () -> cfg().showItems = !cfg().showItems);
+        addStyleButton("Style", x + 134, 94, 66, () -> cfg().showItems, () -> open(Target.ITEM));
 
-        addWarningButton(Icon.RESET, "Reset all", x, 194, 98, () -> confirm(true));
-        addButton(Icon.CHECK, "Done", x + 102, 194, 98, this::onClose);
+        addToggle(Icon.MOB, "Mob hitbox", x, 120, 132, () -> cfg().showMobs, () -> cfg().showMobs = !cfg().showMobs);
+        addStyleButton("Style", x + 134, 120, 66, () -> cfg().showMobs, () -> open(Target.MOB));
+        addButton(Icon.MOB, "Mob filter: " + cfg().mobFilter.label, x, 142, 200,
+                () -> minecraft.gui.setScreen(new MobFilterScreen(this)));
+
+        addWarningButton(Icon.RESET, "Reset all", x, 170, 98, () -> confirm(true));
+        addButton(Icon.CHECK, "Done", x + 102, 170, 98, this::onClose);
     }
 
     private void confirm(boolean asking) {
@@ -58,8 +64,8 @@ public class MainScreen extends BaseScreen {
             return;
         }
         String key = "Toggle hitboxes: " + PolarHitbox.toggleKeyName().getString();
-        graphics.centeredText(font, key, left() + 100, 218, TEXT);
-        graphics.centeredText(font, "Options > Controls > Key Binds", left() + 100, 229, MUTED);
+        graphics.centeredText(font, key, left() + 100, 198, TEXT);
+        graphics.centeredText(font, "Options > Controls > Key Binds", left() + 100, 210, MUTED);
     }
 
     @Override
@@ -70,6 +76,9 @@ public class MainScreen extends BaseScreen {
                 cfg().enabled && cfg().showDirection ? cfg().direction : null);
         if (cfg().enabled && cfg().showItems) {
             preview.drawItem(graphics, width / 2 + 146, 164, cfg().items, 1);
+        }
+        if (cfg().enabled && cfg().showMobs) {
+            preview.drawMob(graphics, width / 2 + 100, 202, 60, cfg().mobs);
         }
     }
 

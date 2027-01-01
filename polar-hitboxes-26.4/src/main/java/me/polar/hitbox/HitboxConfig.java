@@ -8,7 +8,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class HitboxConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -27,6 +29,26 @@ public class HitboxConfig {
 
     public boolean showItems = false;
     public Line items = new Line(0xFFD200, 2.5f);
+
+    public boolean showMobs = false;
+    public Line mobs = new Line(0xFF5555, 2.5f);
+    public MobFilter mobFilter = MobFilter.ALL;
+    public Set<String> mobBlacklist = new LinkedHashSet<>();
+    public Set<String> mobWhitelist = new LinkedHashSet<>();
+
+    public Set<String> filterList() {
+        if (mobFilter == MobFilter.BLACKLIST) {
+            return mobBlacklist;
+        }
+        return mobFilter == MobFilter.WHITELIST ? mobWhitelist : null;
+    }
+
+    public boolean allowsMob(String id) {
+        if (mobFilter == MobFilter.BLACKLIST) {
+            return !mobBlacklist.contains(id);
+        }
+        return mobFilter != MobFilter.WHITELIST || mobWhitelist.contains(id);
+    }
 
     public List<Gradient> gradients = new ArrayList<>();
 
@@ -95,7 +117,7 @@ public class HitboxConfig {
         }
         try {
             HitboxConfig loaded = GSON.fromJson(Files.readString(FILE), HitboxConfig.class);
-            if (loaded != null && loaded.box != null && loaded.direction != null && loaded.items != null && loaded.gradients != null) {
+            if (loaded != null && loaded.box != null && loaded.direction != null && loaded.items != null && loaded.gradients != null && loaded.mobs != null && loaded.mobFilter != null) {
                 instance = loaded;
             }
         } catch (IOException | RuntimeException e) {
