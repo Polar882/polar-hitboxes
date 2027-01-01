@@ -13,31 +13,42 @@ public class MainScreen extends BaseScreen {
     @Override
     protected void build() {
         int x = left();
-        int y = 28;
 
-        addToggle("Hitbox", x, y, 200, () -> cfg().enabled, () -> cfg().enabled = !cfg().enabled);
-        addButton("Hitbox style", x, y + 24, 200, () -> minecraft.gui.setScreen(new StyleScreen(this, false)));
-        addToggle("Own hitbox (F5)", x, y + 48, 200, () -> cfg().showOwn, () -> cfg().showOwn = !cfg().showOwn);
-        addToggle("Look direction", x, y + 72, 200, () -> cfg().showDirection, () -> cfg().showDirection = !cfg().showDirection);
-        addButton("Look direction style", x, y + 96, 200, () -> minecraft.gui.setScreen(new StyleScreen(this, true)));
-        addButton("Reset all", x, y + 132, 98, () -> {
+        addToggle("Hitbox", x, 16, 200, () -> cfg().enabled, () -> cfg().enabled = !cfg().enabled);
+        addButton("Hitbox style", x, 38, 200, () -> open(Target.BOX));
+
+        addToggle("Own hitbox (F5)", x, 66, 200, () -> cfg().showOwn, () -> cfg().showOwn = !cfg().showOwn);
+
+        addToggle("Look direction", x, 94, 200, () -> cfg().showDirection, () -> cfg().showDirection = !cfg().showDirection);
+        addButton("Look direction style", x, 116, 200, () -> open(Target.LOOK));
+
+        addToggle("Item hitbox", x, 144, 200, () -> cfg().showItems, () -> cfg().showItems = !cfg().showItems);
+        addButton("Item hitbox style", x, 166, 200, () -> open(Target.ITEM));
+
+        addButton("Reset all", x, 194, 98, () -> {
             HitboxConfig.reset();
             rebuildWidgets();
         });
-        addButton("Done", x + 102, y + 132, 98, this::onClose);
+        addButton("Done", x + 102, 194, 98, this::onClose);
+    }
+
+    private void open(Target target) {
+        minecraft.gui.setScreen(new StyleScreen(this, target));
     }
 
     @Override
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
         String key = "Toggle hitboxes: " + PolarHitbox.toggleKeyName().getString();
-        graphics.centeredText(font, key, left() + 100, 192, TEXT);
-        graphics.centeredText(font, "Options > Controls > Key Binds", left() + 100, 206, MUTED);
+        graphics.centeredText(font, key, left() + 100, 218, TEXT);
+        graphics.centeredText(font, "Options > Controls > Key Binds", left() + 100, 229, MUTED);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-        preview.draw(graphics, width / 2 + 100, 164, cfg().enabled, cfg().enabled && cfg().showDirection);
+        preview.draw(graphics, width / 2 + 100, 164,
+                cfg().enabled ? cfg().box : null,
+                cfg().enabled && cfg().showDirection ? cfg().direction : null);
     }
 
     private static HitboxConfig cfg() {

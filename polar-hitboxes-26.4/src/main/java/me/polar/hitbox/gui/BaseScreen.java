@@ -1,8 +1,10 @@
 package me.polar.hitbox.gui;
 
+import me.polar.hitbox.Colors;
 import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -12,9 +14,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 abstract class BaseScreen extends Screen {
-    protected static final int PANEL = 0xEE121214;
     protected static final int SURFACE = 0xFF1F1F23;
     protected static final int HOVER = 0xFF2B2B31;
     protected static final int BORDER = 0xFF37373F;
@@ -23,6 +26,13 @@ abstract class BaseScreen extends Screen {
     protected static final int MUTED = 0xFF8C8C96;
     private static final int ON = 0xFF5CE08A;
     private static final int OFF = 0xFFFF6B6B;
+
+    private EditBox hex;
+    private IntSupplier hexColor;
+    private int hexX;
+    private int hexY;
+    private int hexWidth;
+    private boolean syncing;
 
     protected final Screen parent;
     protected final PlayerPreview preview = new PlayerPreview();
@@ -42,6 +52,7 @@ abstract class BaseScreen extends Screen {
     protected void init() {
         controls.clear();
         active = null;
+        hex = null;
         build();
     }
 
@@ -112,19 +123,15 @@ abstract class BaseScreen extends Screen {
         });
     }
 
-    protected void addEffect(Effect effect, HitboxConfig.Line line, int x, int y, int w, Runnable action) {
+    protected void addEffect(String label, Effect effect, int[] palette, HitboxConfig.Line line,
+                             int x, int y, int w, BooleanSupplier selected, Runnable action) {
         controls.add(new Control(x, y, w) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
-                boolean selected = line.effect() == effect;
-                frame(graphics, this, hovered, selected);
-                graphics.centeredText(font, effect.label, x + w / 2, y + 4, selected ? ACCENT : TEXT);
-
-                double time = Effect.clock(line.speed);
-                for (int i = 0; i < w - 16; i++) {
-                    int color = effect.rgb(line.color, time, i / (double) (w - 16));
-                    graphics.fill(x + 8 + i, y + 15, x + 9 + i, y + 17, 0xFF000000 | color);
-                }
+                boolean chosen = selected.getAsBoolean();
+                frame(graphics, this, hovered, chosen);
+                graphics.centeredText(font, label, x + w / 2, y + 4, chosen ? ACCENT : TEXT);
+                swatch(graphics, effect, line.color, palette, line.speed, x + 6, y + 15, w - 12, 2);
             }
 
             @Override
@@ -134,9 +141,111 @@ abstract class BaseScreen extends Screen {
         });
     }
 
-    protected void panel(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2) {
-        graphics.fill(x1, y1, x2, y2, BORDER);
-        graphics.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, PANEL);
+    protected void addColorSlot(int x, int y, int w, IntSupplier color, BooleanSupplier selected, Runnable action) {
+        controls.add(new Control(x, y, w) {
+            @Override
+            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
+                frame(graphics, this, hovered, selected.getAsBoolean());
+                graphics.fill(x + 3, y + 3, x + w - 3, y + 17, 0xFF000000 | color.getAsInt());
+            }
+
+            @Override
+            void press(double mx) {
+                action.run();
+            }
+        });
+    }
+
+    protected void swatch(GuiGraphicsExtractor graphics, Effect effect, int base, int[] palette, float speed,
+                          int x, int y, int w, int h) {
+        double time = Effect.clock(speed);
+        for (int i = 0; i < w; i++) {
+            int color = effect.rgb(base, palette, time, i / (double) w);
+            graphics.fill(x + i, y, x + i + 1, y + h, 0xFF000000 | color);
+        }
+    }
+
+    protected void addPicker(int x, int y, int h, IntSupplier get, IntConsumer set) {
+        controls.add(new Control(x, y, 200, h) {
+            private float[] hsv = Colors.toHsv(get.getAsInt());
+            private boolean onHue;
+
+            @Override
+            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
+                int color = get.getAsInt() & 0xFFFFFF;
+                if (Colors.hsv(hsv[0], hsv[1], hsv[2]) != color) {
+                    hsv = Colors.toHsv(color);
+                }
+                for (int i = 0; i < 180; i++) {
+                    int top = 0xFF000000 | Colors.hsv(hsv[0], i / 179f, 1);
+                    graphics.fillGradient(x + i, y, x + i + 1, y + h, top, 0xFF000000);
+                }
+                for (int i = 0; i < h; i++) {
+                    graphics.fill(x + 186, y + i, x + 200, y + i + 1, 0xFF000000 | Colors.hsv(i / (float) h, 1, 1));
+                }
+                int cx = x + Math.round(hsv[1] * 179);
+                int cy = y + Math.round((1 - hsv[2]) * (h - 1));
+                graphics.fill(cx - 3, cy - 3, cx + 4, cy + 4, 0xFF000000);
+                graphics.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFFFFFFFF);
+                graphics.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFF000000 | color);
+                int hueY = y + Math.min(h - 1, Math.round(hsv[0] * h));
+                graphics.fill(x + 184, hueY - 1, x + 202, hueY + 2, 0xFFFFFFFF);
+            }
+
+            @Override
+            void press(double mx) {
+                onHue = mx >= x + 183;
+                drag(mx);
+            }
+
+            @Override
+            void drag(double mx) {
+                float down = (float) Math.clamp((mouseY - y) / (h - 1), 0.0, 1.0);
+                if (onHue) {
+                    hsv[0] = Math.min(down, 0.999f);
+                } else {
+                    hsv[1] = (float) Math.clamp((mx - x) / 179, 0.0, 1.0);
+                    hsv[2] = 1 - down;
+                }
+                set.accept(Colors.hsv(hsv[0], hsv[1], hsv[2]));
+                refreshHex();
+            }
+        });
+    }
+
+    protected void addHex(int x, int y, int w, IntSupplier get, IntConsumer set) {
+        hexColor = get;
+        hexX = x;
+        hexY = y;
+        hexWidth = w;
+        hex = new EditBox(font, x + 8, y + 6, w - 16, 10, Component.literal("Hex color"));
+        hex.setBordered(false);
+        hex.setMaxLength(7);
+        refreshHex();
+        hex.setResponder(text -> {
+            String digits = text.startsWith("#") ? text.substring(1) : text;
+            if (!syncing && digits.matches("[0-9a-fA-F]{6}")) {
+                set.accept(Integer.parseInt(digits, 16));
+            }
+        });
+        addRenderableWidget(hex);
+    }
+
+    private void refreshHex() {
+        if (hex != null) {
+            syncing = true;
+            hex.setValue(String.format(Locale.ROOT, "#%06X", hexColor.getAsInt() & 0xFFFFFF));
+            syncing = false;
+        }
+    }
+
+    protected void drawPreview(GuiGraphicsExtractor graphics, Target target, HitboxConfig.Line line) {
+        int x = width / 2 + 100;
+        switch (target) {
+            case BOX -> preview.draw(graphics, x, 164, line, null);
+            case LOOK -> preview.draw(graphics, x, 164, null, line);
+            case ITEM -> preview.drawItem(graphics, x, 120, line);
+        }
     }
 
     private void frame(GuiGraphicsExtractor graphics, Control control, boolean hovered, boolean selected) {
@@ -151,12 +260,14 @@ abstract class BaseScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
-        panel(graphics, left() - 8, 2, left() + 208, 232);
-        panel(graphics, width / 2 + 62, 20, width / 2 + 158, 186);
-        graphics.centeredText(font, title.getString(), left() + 100, 8, TEXT);
+        graphics.centeredText(font, title.getString(), left() + 100, 5, TEXT);
         drawBackdrop(graphics);
         for (Control control : controls) {
             control.draw(graphics, control.contains(mouseX, mouseY));
+        }
+        if (hex != null) {
+            graphics.fill(hexX, hexY, hexX + hexWidth, hexY + 20, BORDER);
+            graphics.fill(hexX + 1, hexY + 1, hexX + hexWidth - 1, hexY + 19, SURFACE);
         }
         super.extractRenderState(graphics);
     }
@@ -171,6 +282,8 @@ abstract class BaseScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         for (Control control : controls) {
             if (control.contains(event.x(), event.y())) {
+                mouseX = event.x();
+                mouseY = event.y();
                 active = control;
                 control.press(event.x());
                 return true;
@@ -182,6 +295,8 @@ abstract class BaseScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (active != null) {
+            mouseX = event.x();
+            mouseY = event.y();
             active.drag(event.x());
             return true;
         }
@@ -209,14 +324,21 @@ abstract class BaseScreen extends Screen {
         final int y;
         final int w;
 
+        final int h;
+
         Control(int x, int y, int w) {
+            this(x, y, w, 20);
+        }
+
+        Control(int x, int y, int w, int h) {
+            this.h = h;
             this.x = x;
             this.y = y;
             this.w = w;
         }
 
         boolean contains(double mx, double my) {
-            return mx >= x && mx < x + w && my >= y && my < y + 20;
+            return mx >= x && mx < x + w && my >= y && my < y + h;
         }
 
         abstract void draw(GuiGraphicsExtractor graphics, boolean hovered);

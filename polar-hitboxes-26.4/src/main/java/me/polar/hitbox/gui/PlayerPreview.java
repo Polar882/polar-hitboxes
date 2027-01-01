@@ -46,21 +46,28 @@ class PlayerPreview {
                 .orElseGet(() -> DefaultPlayerSkin.get(client.getGameProfile().id()));
     }
 
-    void draw(GuiGraphicsExtractor graphics, int centerX, int feetY, boolean showBox, boolean showDirection) {
+    void draw(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line box, HitboxConfig.Line look) {
         this.centerX = centerX;
         this.feetY = feetY;
-        HitboxConfig config = HitboxConfig.get();
 
-        if (showBox) {
-            box(graphics, config.box, true);
+        if (box != null) {
+            box(graphics, box, true, HALF_WIDTH, HEIGHT);
         }
         player(graphics);
-        if (showBox) {
-            box(graphics, config.box, false);
+        if (box != null) {
+            box(graphics, box, false, HALF_WIDTH, HEIGHT);
         }
-        if (showDirection) {
-            direction(graphics, config);
+        if (look != null) {
+            direction(graphics, look);
         }
+    }
+
+    void drawItem(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line style) {
+        this.centerX = centerX;
+        this.feetY = feetY;
+        float half = 0.125f * PIXELS_PER_BLOCK * 3;
+        box(graphics, style, true, half, half * 2);
+        box(graphics, style, false, half, half * 2);
     }
 
     private void player(GuiGraphicsExtractor graphics) {
@@ -115,11 +122,12 @@ class PlayerPreview {
         pose.popMatrix();
     }
 
-    private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind) {
-        float[] xs = {-HALF_WIDTH, HALF_WIDTH};
-        float[] ys = {0, HEIGHT};
-        float[] zs = {-HALF_WIDTH, HALF_WIDTH};
-        int segments = style.effect().flows() ? 10 : 1;
+    private void box(GuiGraphicsExtractor graphics, HitboxConfig.Line style, boolean behind,
+                     float halfWidth, float boxHeight) {
+        float[] xs = {-halfWidth, halfWidth};
+        float[] ys = {0, boxHeight};
+        float[] zs = {-halfWidth, halfWidth};
+        int segments = style.effect().flows() ? 32 : 1;
         float thickness = style.width() / 2;
 
         for (int a = 0; a < 8; a++) {
@@ -165,12 +173,13 @@ class PlayerPreview {
         return from + (to - from) * amount;
     }
 
-    private void direction(GuiGraphicsExtractor graphics, HitboxConfig config) {
+    private void direction(GuiGraphicsExtractor graphics, HitboxConfig.Line style) {
+        HitboxConfig config = HitboxConfig.get();
         float length = Math.min(config.directionLength, 2.5f) * PIXELS_PER_BLOCK;
         float[] start = project(0, EYES, 0);
         float[] end = project(0, EYES, length);
-        float thickness = config.direction.width() / 2;
-        int color = config.direction.argb(0.6);
+        float thickness = style.width() / 2;
+        int color = style.argb(0.6);
         line(graphics, start, end, thickness, color);
 
         if (config.arrowHead) {

@@ -5,36 +5,114 @@ import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
-class EffectScreen extends BaseScreen {
-    private final HitboxConfig.Line line;
-    private final boolean direction;
+import java.util.Arrays;
+import java.util.List;
 
-    EffectScreen(Screen parent, HitboxConfig.Line line, boolean direction) {
+class EffectScreen extends BaseScreen {
+    static final int MAX_CUSTOM = 14;
+
+    private final Target target;
+    private boolean customTab;
+
+    EffectScreen(Screen parent, Target target) {
         super(parent, "Choose Effect");
-        this.line = line;
-        this.direction = direction;
+        this.target = target;
+        this.customTab = target.line().effect() == Effect.CUSTOM;
+    }
+
+    void showCustom() {
+        customTab = true;
     }
 
     @Override
     protected void build() {
-        for (Effect effect : Effect.values()) {
-            int x = left() + (effect.ordinal() % 2) * 102;
-            int y = 22 + (effect.ordinal() / 2) * 23;
-            addEffect(effect, line, x, y, 98, () -> {
-                line.effect = effect;
-                rebuildWidgets();
-            });
+        HitboxConfig.Line line = target.line();
+        int left = left();
+
+        addButton(customTab ? "Built-in" : "[ Built-in ]", left, 16, 98, () -> tab(false));
+        addButton(customTab ? "[ Custom ]" : "Custom", left + 102, 16, 98, () -> tab(true));
+
+        if (customTab) {
+            buildCustom(line);
+        } else {
+            for (Effect effect : Effect.values()) {
+                if (effect == Effect.CUSTOM) {
+                    continue;
+                }
+                addEffect(effect.label, effect, null, line, column(effect.ordinal()), row(effect.ordinal()), 66,
+                        () -> line.effect() == effect, () -> {
+                            line.effect = effect;
+                            rebuildWidgets();
+                        });
+            }
         }
 
-        if (line.effect() != Effect.STATIC) {
-            addSlider("Speed", "x", left(), 166, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
+        if (line.effect() == Effect.STATIC && !customTab) {
+            addPicker(left, 173, 37, () -> line.color, color -> line.color = color);
+            addHex(left, 214, 120, () -> line.color, color -> line.color = color);
+            addButton("Done", left + 124, 214, 76, this::onClose);
+        } else {
+            if (line.effect() != Effect.STATIC) {
+                addSlider("Speed", "x", left, 174, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
+            }
+            addButton("Done", left, 214, 200, this::onClose);
         }
-        addButton("Done", left(), 196, 200, this::onClose);
+    }
+
+    private void buildCustom(HitboxConfig.Line line) {
+        List<HitboxConfig.Gradient> saved = HitboxConfig.get().gradients;
+
+        for (int i = 0; i < saved.size() && i < MAX_CUSTOM; i++) {
+            HitboxConfig.Gradient gradient = saved.get(i);
+            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66,
+                    () -> isSelected(line, gradient), () -> {
+                        line.effect = Effect.CUSTOM;
+                        line.palette = gradient.colors.clone();
+                        line.paletteName = gradient.name;
+                        rebuildWidgets();
+                    });
+        }
+
+        if (saved.size() < MAX_CUSTOM) {
+            int slot = saved.size();
+            addButton("+ New", column(slot), row(slot), 66,
+                    () -> minecraft.gui.setScreen(new GradientScreen(this, target)));
+        }
+
+        for (HitboxConfig.Gradient gradient : saved) {
+            if (isSelected(line, gradient)) {
+                addButton("Delete " + gradient.name, left(), 194, 200, () -> {
+                    saved.remove(gradient);
+                    line.effect = Effect.STATIC;
+                    rebuildWidgets();
+                });
+                break;
+            }
+        }
+    }
+
+    private static boolean isSelected(HitboxConfig.Line line, HitboxConfig.Gradient gradient) {
+        return line.effect() == Effect.CUSTOM
+                && gradient.name.equals(line.paletteName)
+                && Arrays.equals(gradient.colors, line.palette);
+    }
+
+    private void tab(boolean custom) {
+        customTab = custom;
+        rebuildWidgets();
+    }
+
+    private int column(int index) {
+        return left() + (index % 3) * 67;
+    }
+
+    private int row(int index) {
+        return 40 + (index / 3) * 22;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-        preview.draw(graphics, width / 2 + 100, 164, !direction, direction);
+        drawPreview(graphics, target, target.line());
     }
 }

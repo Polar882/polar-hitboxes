@@ -7,6 +7,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public class HitboxConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -23,6 +25,21 @@ public class HitboxConfig {
     public Line direction = new Line(0x0000FF, 2.5f);
     public float directionLength = 2.0f;
 
+    public boolean showItems = false;
+    public Line items = new Line(0xFFD200, 2.5f);
+
+    public List<Gradient> gradients = new ArrayList<>();
+
+    public static class Gradient {
+        public String name;
+        public int[] colors;
+
+        public Gradient(String name, int[] colors) {
+            this.name = name;
+            this.colors = colors;
+        }
+    }
+
     public static class Line {
         public int color;
         public int opacity = 255;
@@ -30,6 +47,8 @@ public class HitboxConfig {
 
         public Effect effect = Effect.STATIC;
         public float speed = 1.0f;
+        public int[] palette;
+        public String paletteName;
 
         private Line() {
         }
@@ -49,7 +68,7 @@ public class HitboxConfig {
 
         public int argb(double height) {
             double time = Effect.clock(speed);
-            return (opacity << 24) | (effect().rgb(color, time, height) & 0xFFFFFF);
+            return (opacity << 24) | (effect().rgb(color, palette, time, height) & 0xFFFFFF);
         }
     }
 
@@ -59,7 +78,9 @@ public class HitboxConfig {
 
     public static void reset() {
         boolean enabled = instance.enabled;
+        List<Gradient> saved = instance.gradients;
         instance = new HitboxConfig();
+        instance.gradients = saved;
         instance.enabled = enabled;
     }
 
@@ -69,7 +90,7 @@ public class HitboxConfig {
         }
         try {
             HitboxConfig loaded = GSON.fromJson(Files.readString(FILE), HitboxConfig.class);
-            if (loaded != null && loaded.box != null && loaded.direction != null) {
+            if (loaded != null && loaded.box != null && loaded.direction != null && loaded.items != null && loaded.gradients != null) {
                 instance = loaded;
             }
         } catch (IOException | RuntimeException e) {

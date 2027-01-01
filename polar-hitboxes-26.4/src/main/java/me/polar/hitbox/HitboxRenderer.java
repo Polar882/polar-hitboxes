@@ -6,12 +6,14 @@ import net.minecraft.gizmos.CuboidGizmo;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.LineGizmo;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class HitboxRenderer {
-    private static final int SEGMENTS = 10;
+    private static final int SEGMENTS = 48;
 
     private HitboxRenderer() {
     }
@@ -24,6 +26,15 @@ public final class HitboxRenderer {
         }
 
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+
+        if (config.showItems) {
+            for (Entity entity : client.level.entitiesForRendering()) {
+                if (entity instanceof ItemEntity && !entity.isInvisible()) {
+                    Vec3 offset = entity.getPosition(partialTick).subtract(entity.position());
+                    box(entity.getBoundingBox().move(offset), config.items);
+                }
+            }
+        }
 
         for (Player player : client.level.players()) {
             if (player.isInvisible() || player.isSpectator()) {
