@@ -16,6 +16,7 @@ public class HitboxConfig {
     private static HitboxConfig instance = new HitboxConfig();
 
     public boolean enabled = true;
+    public boolean showPlayers = true;
     public boolean showOwn = false;
 
     public Line box = new Line(0xFFFFFF, 2.5f);

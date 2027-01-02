@@ -1,6 +1,7 @@
 package me.polar.hitbox.mixin;
 
 import me.polar.hitbox.HitboxConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -16,6 +17,7 @@ public class EntityHitboxDebugRendererMixin {
     private void polarhitbox$hideVanillaPlayerBox(Entity entity, float partialTick, boolean serverEntity, CallbackInfo ci) {
         HitboxConfig config = HitboxConfig.get();
         boolean replaced = entity instanceof Player
+                        && (entity == Minecraft.getInstance().player ? config.showOwn : config.showPlayers)
                 || config.showItems && entity instanceof ItemEntity;
         if (config.enabled && replaced) {
             ci.cancel();

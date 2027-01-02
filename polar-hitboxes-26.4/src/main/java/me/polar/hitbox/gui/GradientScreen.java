@@ -75,7 +75,7 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addButton("Save", left, 178, 98, this::saveGradient);
+        addButton(Icon.CHECK, "Save", left, 178, 98, this::saveGradient);
         addButton("Cancel", left + 102, 178, 98, this::onClose);
     }
 

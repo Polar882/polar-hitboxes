@@ -26,8 +26,8 @@ public class MainScreen extends BaseScreen {
             return;
         }
 
-        addToggle(Icon.HITBOX, "Hitbox", x, 18, 132, () -> cfg().enabled, () -> cfg().enabled = !cfg().enabled);
-        addStyleButton("Style", x + 134, 18, 66, () -> cfg().enabled, () -> open(Target.BOX));
+        addToggle(Icon.HITBOX, "Hitbox", x, 18, 132, () -> cfg().showPlayers, () -> cfg().showPlayers = !cfg().showPlayers);
+        addStyleButton("Style", x + 134, 18, 66, () -> cfg().showPlayers || cfg().showOwn, () -> open(Target.BOX));
 
         addToggle(Icon.PLAYER, "Own hitbox (F5)", x, 42, 200, () -> cfg().showOwn, () -> cfg().showOwn = !cfg().showOwn);
 
@@ -57,6 +57,10 @@ public class MainScreen extends BaseScreen {
             graphics.centeredText(font, "Your custom effects are kept.", left() + 100, 90, MUTED);
             return;
         }
+        if (!cfg().enabled) {
+            String off = "All hitboxes are OFF - press " + PolarHitbox.toggleKeyName().getString();
+            graphics.centeredText(font, off, left() + 100, 186, 0xFFFF6B6B);
+        }
         String key = "Toggle hitboxes: " + PolarHitbox.toggleKeyName().getString();
         graphics.centeredText(font, key, left() + 100, 158, TEXT);
         graphics.centeredText(font, "Options > Controls > Key Binds", left() + 100, 170, MUTED);
@@ -65,12 +69,7 @@ public class MainScreen extends BaseScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         super.extractRenderState(graphics);
-        preview.draw(graphics, width / 2 + 100, 164,
-                cfg().enabled ? cfg().box : null,
-                cfg().enabled && cfg().showDirection ? cfg().direction : null);
-        if (cfg().enabled && cfg().showItems) {
-            preview.drawItem(graphics, width / 2 + 146, 164, cfg().items, 1);
-        }
+        preview.drawMain(graphics, width / 2 + 100);
     }
 
     private static HitboxConfig cfg() {

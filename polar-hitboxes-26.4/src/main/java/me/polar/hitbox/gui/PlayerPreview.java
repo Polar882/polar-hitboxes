@@ -37,7 +37,16 @@ class PlayerPreview {
     private static Identifier block = blockTexture("diamond_block");
 
     private CompletableFuture<Optional<PlayerSkin>> lookup;
+    private static float swap;
+    private static float dim;
+    private static float boxShown;
+    private static float lookShown;
+    private static float itemShown;
+    private static long lastFrame;
+
     private float scale = SCALE;
+    private float fade = 1;
+    private int tint = -1;
     private float centerX;
     private float feetY;
 
@@ -78,6 +87,8 @@ class PlayerPreview {
         this.scale = SCALE;
         this.centerX = centerX;
         this.feetY = feetY;
+        this.fade = 1;
+        this.tint = -1;
 
         if (box != null) {
             box(graphics, box, true, HALF_WIDTH, HEIGHT);
@@ -91,10 +102,67 @@ class PlayerPreview {
         }
     }
 
+    void drawMain(GuiGraphicsExtractor graphics, int x) {
+        HitboxConfig config = HitboxConfig.get();
+        boolean boxOn = config.enabled && (config.showPlayers || config.showOwn);
+        boolean lookOn = config.enabled && config.showDirection;
+        boolean itemOn = config.enabled && config.showItems;
+        boolean playerOn = boxOn || lookOn;
+
+        long now = System.nanoTime();
+        float step = (float) (1 - Math.exp(-Math.min(now - lastFrame, 100_000_000L) / 1.0e9 * 8));
+        lastFrame = now;
+
+        swap += ((itemOn && !playerOn ? 1 : 0) - swap) * step;
+        dim += ((playerOn ? 0 : 1) - dim) * step;
+        boxShown += ((boxOn ? 1 : 0) - boxShown) * step;
+        lookShown += ((lookOn ? 1 : 0) - lookShown) * step;
+        itemShown += ((itemOn ? 1 : 0) - itemShown) * step;
+
+        this.scale = SCALE - 1.5f * swap;
+        this.centerX = x + 52 * swap;
+        this.feetY = 164;
+        this.fade = boxShown;
+        int shade = Math.round(255 - 165 * dim);
+        this.tint = Math.round(255 - 90 * dim) << 24 | shade << 16 | shade << 8 | shade;
+
+        if (boxShown > 0.02f) {
+            box(graphics, config.box, true, HALF_WIDTH, HEIGHT);
+        }
+        player(graphics);
+        if (boxShown > 0.02f) {
+            box(graphics, config.box, false, HALF_WIDTH, HEIGHT);
+        }
+        if (lookShown > 0.02f) {
+            this.fade = lookShown;
+            direction(graphics, config.direction);
+        }
+
+        this.tint = -1;
+        if (itemShown > 0.02f) {
+            this.scale = SCALE;
+            this.centerX = x + 46 * (1 - swap);
+            this.feetY = 164 - 34 * swap;
+            this.fade = itemShown;
+            float size = (1 + 2 * swap) * itemShown;
+            float half = 0.125f * PIXELS_PER_BLOCK * size;
+
+            box(graphics, config.items, true, half, half * 2);
+            spinningBlock(graphics, size);
+            box(graphics, config.items, false, half, half * 2);
+        }
+    }
+
+    private int faded(int argb) {
+        return Math.round((argb >>> 24) * fade) << 24 | argb & 0xFFFFFF;
+    }
+
     void drawItem(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line style, float size) {
         this.scale = SCALE;
         this.centerX = centerX;
         this.feetY = feetY;
+        this.fade = 1;
+        this.tint = -1;
         float half = 0.125f * PIXELS_PER_BLOCK * size;
 
         box(graphics, style, true, half, half * 2);
@@ -195,9 +263,9 @@ class PlayerPreview {
                     (bottomLeft[0] - topLeft[0]) / height, (bottomLeft[1] - topLeft[1]) / height,
                     topLeft[0], topLeft[1]));
             graphics.blit(GuiPipeline.TEXTURED, texture, 0, 0, uv[i][0] * DETAIL, uv[i][1] * DETAIL,
-                    width, height, textureSize * DETAIL, textureSize * DETAIL);
+                    width, height, textureSize * DETAIL, textureSize * DETAIL, tint);
             if (shaded) {
-                graphics.fill(0, 0, width, height, shade[i]);
+                graphics.fill(0, 0, width, height, faded(shade[i]));
             }
             pose.popMatrix();
         }
@@ -212,7 +280,7 @@ class PlayerPreview {
         float[] xs = {-halfWidth, halfWidth};
         float[] ys = {0, boxHeight};
         float[] zs = {-halfWidth, halfWidth};
-        int segments = style.effect().flows() ? 32 : 1;
+        int segments = style.effect().flows() ? 96 : 1;
         float thickness = style.width() / 2;
 
         for (int a = 0; a < 8; a++) {
@@ -233,10 +301,10 @@ class PlayerPreview {
                     line(graphics,
                             project(mix(from[0], to[0], start), mix(from[1], to[1], start), mix(from[2], to[2], start)),
                             project(mix(from[0], to[0], end), mix(from[1], to[1], end), mix(from[2], to[2], end)),
-                            thickness, style.argb(height));
+                            thickness, faded(style.argb(height)));
                 }
-                corner(graphics, project(from[0], from[1], from[2]), thickness, style.argb((a >> 1) & 1));
-                corner(graphics, project(to[0], to[1], to[2]), thickness, style.argb((b >> 1) & 1));
+                corner(graphics, project(from[0], from[1], from[2]), thickness, faded(style.argb((a >> 1) & 1)));
+                corner(graphics, project(to[0], to[1], to[2]), thickness, faded(style.argb((b >> 1) & 1)));
             }
         }
     }
@@ -264,7 +332,7 @@ class PlayerPreview {
         float[] start = project(0, EYES, 0);
         float[] end = project(0, EYES, length);
         float thickness = style.width() / 2;
-        int color = style.argb(0.6);
+        int color = faded(style.argb(0.6));
         line(graphics, start, end, thickness, color);
 
         if (config.arrowHead) {

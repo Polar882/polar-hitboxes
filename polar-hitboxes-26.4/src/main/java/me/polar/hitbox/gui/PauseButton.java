@@ -56,7 +56,7 @@ public final class PauseButton {
                 .builder(name, pressed -> Minecraft.getInstance().gui.setScreen(new MainScreen(screen)), true)
                 .size(20, 20)
                 .tooltip(name)
-                .sprite(new WidgetSprites(ICON, ICON, ICON), 16, 16)
+                .sprite(new WidgetSprites(ICON, ICON, ICON), 15, 16)
                 .build();
         button.setPosition(last.getX() + spacing, last.getY());
         widgets.add(button);

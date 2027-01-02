@@ -13,8 +13,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class HitboxRenderer {
-    private static final int SEGMENTS = 48;
-
     private HitboxRenderer() {
     }
 
@@ -46,20 +44,20 @@ public final class HitboxRenderer {
             if (player.isInvisible() || player.isSpectator()) {
                 continue;
             }
-            if (player == client.player && !config.showOwn) {
-                continue;
-            }
+            boolean own = player == client.player;
+            boolean boxShown = own ? config.showOwn : config.showPlayers;
+            boolean lookShown = config.showDirection && (!own || config.showOwn);
             if (player == client.getCameraEntity() && client.options.getCameraType().isFirstPerson()) {
                 continue;
             }
 
             Vec3 offset = player.getPosition(partialTick).subtract(player.position());
             double distance = player.position().distanceTo(viewer);
-            if (distance <= config.box.range(maxRange)) {
+            if (boxShown && distance <= config.box.range(maxRange)) {
                 box(player.getBoundingBox().move(offset), config.box);
             }
 
-            if (config.showDirection && distance <= config.direction.range(maxRange)) {
+            if (lookShown && distance <= config.direction.range(maxRange)) {
                 Vec3 start = player.getEyePosition(partialTick);
                 Vec3 end = start.add(player.getViewVector(partialTick).scale(config.directionLength));
                 int color = config.direction.argb(0.6);
@@ -76,7 +74,9 @@ public final class HitboxRenderer {
         float width = line.width();
 
         if (line.effect().flows()) {
-            flowingEdges(box, line, width);
+            double distance = Minecraft.getInstance().getCameraEntity().position().distanceTo(box.getCenter());
+            int segments = (int) Math.clamp(480 / Math.max(distance, 1), 24, 128);
+            flowingEdges(box, line, width, segments);
         } else {
             Gizmos.addGizmo(new CuboidGizmo(box, GizmoStyle.stroke(line.argb(0.5), width), false));
         }
@@ -92,16 +92,16 @@ public final class HitboxRenderer {
         }
     }
 
-    private static void flowingEdges(AABB box, HitboxConfig.Line line, float width) {
+    private static void flowingEdges(AABB box, HitboxConfig.Line line, float width, int segments) {
         double[] xs = {box.minX, box.maxX};
         double[] zs = {box.minZ, box.maxZ};
-        double step = box.getYsize() / SEGMENTS;
+        double step = box.getYsize() / segments;
 
         for (double x : xs) {
             for (double z : zs) {
-                for (int i = 0; i < SEGMENTS; i++) {
+                for (int i = 0; i < segments; i++) {
                     double y = box.minY + i * step;
-                    edge(new Vec3(x, y, z), new Vec3(x, y + step, z), line.argb((i + 0.5) / SEGMENTS), width);
+                    edge(new Vec3(x, y, z), new Vec3(x, y + step, z), line.argb((i + 0.5) / segments), width);
                 }
             }
         }

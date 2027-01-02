@@ -4,7 +4,6 @@ public enum Effect {
     STATIC("Static"),
     CHROMA("Chroma"),
     FIRE("Fire"),
-    FIZZY("Fizzy Pop"),
     ICE("Ice", 0xF0FCFF, 0x8FE3FF, 0x2F8CFF, 0x8FE3FF),
     MIAMI("Miami", 0xFF2A9D, 0xB14CFF, 0x00E5FF, 0xB14CFF),
     OCEAN("Ocean", 0x002FA7, 0x0077C8, 0x00C2B8, 0x7CF5E0),
@@ -62,7 +61,6 @@ public enum Effect {
             case STATIC -> base;
             case CHROMA -> Colors.hsv((float) (time * 0.25 % 1), 1, 1);
             case FIRE -> fire(time, height);
-            case FIZZY -> Colors.mix(0x7FD4FF, 0xFF7FD0, (Math.sin(time * 2) + 1) / 2);
             case CUSTOM -> custom == null || custom.length == 0 ? base : gradient(custom, height * 0.8 - time * 0.3);
             default -> gradient(palette, height * 0.8 - time * 0.3);
         };

@@ -29,6 +29,7 @@ abstract class BaseScreen extends Screen {
     private static final int OFF = 0xFFFF6B6B;
 
     private EditBox hex;
+    private long lastFrame;
     private EditBox nameBox;
     private IntSupplier hexColor;
     private int hexX;
@@ -118,16 +119,19 @@ abstract class BaseScreen extends Screen {
 
     protected void addToggle(Icon icon, String name, int x, int y, int w, BooleanSupplier value, Runnable flip) {
         controls.add(new Control(x, y, w) {
+            private float shade = value.getAsBoolean() ? 1 : 0;
+
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 frame(graphics, this, hovered, false);
                 boolean on = value.getAsBoolean();
+                shade += ((on ? 1 : 0) - shade) * step;
                 String state = on ? "ON" : "OFF";
                 if (icon != null) {
-                    icon.draw(graphics, x + 7, y + 4, on ? ACCENT : MUTED);
+                    icon.draw(graphics, x + 7, y + 4, blend(MUTED, ACCENT, shade));
                 }
                 graphics.text(font, name, x + (icon != null ? 24 : 8), y + 6, TEXT, false);
-                graphics.text(font, state, x + w - 8 - font.width(state), y + 6, on ? ON : OFF, false);
+                graphics.text(font, state, x + w - 8 - font.width(state), y + 6, blend(OFF, ON, shade), false);
             }
 
             @Override
@@ -180,7 +184,11 @@ abstract class BaseScreen extends Screen {
                 graphics.fill(x + 1, y + 1, knob, y + 19, 0xFF2D3550);
                 graphics.fill(knob, y + 1, knob + 2, y + 19, ACCENT);
                 String number = step < 1 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf((int) value);
-                graphics.text(font, name, x + 8, y + 6, TEXT, false);
+                Icon icon = Icon.forSlider(name);
+                if (icon != null) {
+                    icon.draw(graphics, x + 7, y + 4, ACCENT);
+                }
+                graphics.text(font, name, x + (icon != null ? 24 : 8), y + 6, TEXT, false);
                 String shown = maxText != null && value >= max ? maxText : number + unit;
                 graphics.text(font, shown, x + w - 8 - font.width(shown), y + 6, TEXT, false);
             }
@@ -344,11 +352,21 @@ abstract class BaseScreen extends Screen {
         }
     }
 
+    private static int blend(int from, int to, float amount) {
+        int result = 0;
+        for (int shift = 0; shift <= 24; shift += 8) {
+            int a = from >>> shift & 0xFF;
+            int b = to >>> shift & 0xFF;
+            result |= Math.round(a + (b - a) * amount) << shift;
+        }
+        return result;
+    }
+
     private void frame(GuiGraphicsExtractor graphics, Control control, boolean hovered, boolean selected) {
         int x = control.x;
         int y = control.y;
         graphics.fill(x, y, x + control.w, y + control.h, selected ? ACCENT : BORDER);
-        graphics.fill(x + 1, y + 1, x + control.w - 1, y + control.h - 1, hovered ? HOVER : SURFACE);
+        graphics.fill(x + 1, y + 1, x + control.w - 1, y + control.h - 1, blend(SURFACE, HOVER, hovered ? control.hover : 0));
     }
 
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
@@ -356,10 +374,17 @@ abstract class BaseScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        long now = System.nanoTime();
+        float step = lastFrame == 0 ? 1 : (float) (1 - Math.exp(-(now - lastFrame) / 1.0e9 * 14));
+        lastFrame = now;
+
         graphics.centeredText(font, title.getString(), left() + 100, 5, TEXT);
         drawBackdrop(graphics);
         for (Control control : controls) {
-            control.draw(graphics, control.contains(mouseX, mouseY));
+            boolean hovered = control.contains(mouseX, mouseY);
+            control.step = step;
+            control.hover += ((hovered ? 1 : 0) - control.hover) * step;
+            control.draw(graphics, hovered);
         }
         if (hex != null) {
             graphics.fill(hexX, hexY, hexX + hexWidth, hexY + 20, BORDER);
@@ -427,6 +452,8 @@ abstract class BaseScreen extends Screen {
         final int w;
 
         final int h;
+        float step;
+        float hover;
 
         Control(int x, int y, int w) {
             this(x, y, w, 20);

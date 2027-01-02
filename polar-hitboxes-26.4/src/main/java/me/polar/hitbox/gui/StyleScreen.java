@@ -20,7 +20,7 @@ class StyleScreen extends BaseScreen {
         int left = left();
         String effect = line.effect() == Effect.CUSTOM ? line.paletteName : line.effect().label;
 
-        addButton("Effect: " + effect, left, 18, 200,
+        addButton(Icon.STAR, "Effect: " + effect, left, 18, 200,
                 () -> minecraft.gui.setScreen(new EffectScreen(this, target)));
 
         if (line.effect() == Effect.STATIC) {
@@ -38,10 +38,10 @@ class StyleScreen extends BaseScreen {
         if (target == Target.LOOK) {
             addSlider("Length", "", left, 186, 0.5, 6, 0.5, config.directionLength,
                     v -> config.directionLength = (float) v);
-            addToggle("Arrow", left, 210, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
-            addButton("Done", left + 102, 210, 98, this::onClose);
+            addToggle(Icon.ARROW, "Arrow", left, 210, 98, () -> config.arrowHead, () -> config.arrowHead = !config.arrowHead);
+            addButton(Icon.CHECK, "Done", left + 102, 210, 98, this::onClose);
         } else {
-            addButton("Done", left, 190, 200, this::onClose);
+            addButton(Icon.CHECK, "Done", left, 190, 200, this::onClose);
         }
     }
 
