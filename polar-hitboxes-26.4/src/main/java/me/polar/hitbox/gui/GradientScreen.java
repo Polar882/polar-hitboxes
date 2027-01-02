@@ -69,8 +69,10 @@ class GradientScreen extends BaseScreen {
             draft.animation = draft.animation.next();
             rebuildWidgets();
         });
+        help("How your colors move. Click to try the next one.");
 
         addSlider("Speed", "x", left, 162, 0.1, 3, 0.1, draft.customSpeed, v -> draft.customSpeed = (float) v);
+        help("How fast this custom effect moves.");
 
         addPicker(left, 64, 40, () -> colors.get(selected), this::setColor);
         addHex(left, 108, 200, () -> colors.get(selected), this::setColor);
@@ -155,8 +157,7 @@ class GradientScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    protected void drawForeground(GuiGraphicsExtractor graphics) {
         drawPreview(graphics, target, draft);
     }
 }

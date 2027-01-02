@@ -11,7 +11,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +32,8 @@ abstract class BaseScreen extends Screen {
     private static final int OFF = 0xFFFF6B6B;
 
     private EditBox hex;
+    private String shownHelp;
+    private long helpSince;
     private long lastFrame;
     private EditBox nameBox;
     private IntSupplier hexColor;
@@ -88,11 +89,6 @@ abstract class BaseScreen extends Screen {
         button(icon, text, x, y, w, 0xFFFFFFFF, 0xFFFFFFFF, fill, () -> true, action);
     }
 
-    protected void addResetButton(Icon icon, String text, int x, int y, int w, int fill, Runnable action) {
-        addFilledButton(icon, text, x, y, w, fill, action);
-        controls.get(controls.size() - 1).sound = Sounds.RESET;
-    }
-
     private void button(Icon icon, String text, int x, int y, int w, int textColor, int iconColor, int fill,
                         BooleanSupplier usable, Runnable action) {
         controls.add(new Control(x, y, w) {
@@ -118,11 +114,6 @@ abstract class BaseScreen extends Screen {
                 if (usable.getAsBoolean()) {
                     action.run();
                 }
-            }
-
-            @Override
-            boolean clickable() {
-                return usable.getAsBoolean();
             }
         });
     }
@@ -279,10 +270,6 @@ abstract class BaseScreen extends Screen {
             private float[] hsv = Colors.toHsv(get.getAsInt());
             private boolean onHue;
 
-            {
-                sound = null;
-            }
-
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 int color = get.getAsInt() & 0xFFFFFF;
@@ -398,11 +385,15 @@ abstract class BaseScreen extends Screen {
 
         graphics.centeredText(font, title.getString(), left() + 100, 5, TEXT);
         drawBackdrop(graphics);
+        String help = null;
         for (Control control : controls) {
             boolean hovered = control.contains(mouseX, mouseY);
             control.step = step;
             control.hover += ((hovered ? 1 : 0) - control.hover) * step;
             control.draw(graphics, hovered);
+            if (hovered) {
+                help = control.help;
+            }
         }
         if (hex != null) {
             graphics.fill(hexX, hexY, hexX + hexWidth, hexY + 20, BORDER);
@@ -415,6 +406,72 @@ abstract class BaseScreen extends Screen {
             graphics.fill(x + 1, y + 1, x + nameBox.getWidth() + 15, y + 19, SURFACE);
         }
         super.extractRenderState(graphics);
+        drawForeground(graphics);
+        drawHelp(graphics, help);
+    }
+
+    protected void drawForeground(GuiGraphicsExtractor graphics) {
+    }
+
+    protected void help(String text) {
+        controls.get(controls.size() - 1).help = text;
+    }
+
+    private void drawHelp(GuiGraphicsExtractor graphics, String help) {
+        if (help == null || !help.equals(shownHelp)) {
+            shownHelp = help;
+            helpSince = System.nanoTime();
+            return;
+        }
+        if (System.nanoTime() - helpSince < 350_000_000L) {
+            return;
+        }
+
+        List<String> lines = new ArrayList<>();
+        String current = "";
+        for (String word : help.split(" ")) {
+            String longer = current.isEmpty() ? word : current + " " + word;
+            if (font.width(longer) > 170 && !current.isEmpty()) {
+                lines.add(current);
+                longer = word;
+            }
+            current = longer;
+        }
+        lines.add(current);
+
+        int boxWidth = lines.stream().mapToInt(font::width).max().orElse(0) + 12;
+        int boxHeight = lines.size() * 11 + 8;
+        int x = Math.max(2, Math.min((int) mouseX + 10, width - boxWidth - 2));
+        int y = (int) mouseY + 14;
+        if (y + boxHeight > height - 2) {
+            y = (int) mouseY - boxHeight - 6;
+        }
+
+        graphics.fill(x, y, x + boxWidth, y + boxHeight, ACCENT);
+        graphics.fill(x + 1, y + 1, x + boxWidth - 1, y + boxHeight - 1, 0xFF121214);
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, lines.get(i), x + 6, y + 6 + i * 11, TEXT, false);
+        }
+    }
+
+    protected void addLinkButton(Icon icon, String text, int x, int y, int w, Runnable action) {
+        if (w > 20) {
+            addButton(icon, text, x, y, w, action);
+            return;
+        }
+        controls.add(new Control(x, y, w) {
+            @Override
+            void draw(GuiGraphicsExtractor graphics, boolean hovered) {
+                frame(graphics, this, hovered, false);
+                icon.draw(graphics, x + 5, y + 4, ACCENT);
+            }
+
+            @Override
+            void press(double mx) {
+                action.run();
+            }
+        });
+        help(text);
     }
 
     @Override
@@ -439,9 +496,6 @@ abstract class BaseScreen extends Screen {
                 mouseY = event.y();
                 active = control;
                 setFocused(null);
-                if (control.sound != null && control.clickable()) {
-                    Sounds.play(control.sound);
-                }
                 control.press(event.x());
                 return true;
             }
@@ -484,7 +538,7 @@ abstract class BaseScreen extends Screen {
         final int h;
         float step;
         float hover;
-        SoundEvent sound = Sounds.CLICK;
+        String help;
 
         Control(int x, int y, int w) {
             this(x, y, w, 20);
@@ -506,10 +560,6 @@ abstract class BaseScreen extends Screen {
         abstract void press(double mx);
 
         void drag(double mx) {
-        }
-
-        boolean clickable() {
-            return true;
         }
     }
 }

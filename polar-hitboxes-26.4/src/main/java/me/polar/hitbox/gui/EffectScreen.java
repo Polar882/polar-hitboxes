@@ -46,6 +46,7 @@ class EffectScreen extends BaseScreen {
 
         addTab("Built-in", left, 16, 98, !customTab, () -> tab(false));
         addTab("Custom", left + 102, 16, 98, customTab, () -> tab(true));
+        help("Make and save your own color effects.");
 
         if (customTab) {
             buildCustom(line);
@@ -68,6 +69,7 @@ class EffectScreen extends BaseScreen {
         } else {
             if (!customTab && line.effect() != Effect.STATIC && line.effect() != Effect.CUSTOM) {
                 addSlider("Speed", "x", left, 182, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
+        help("How fast the effect moves.");
             }
             addButton(Icon.CHECK, "Done", left, customTab ? 214 : 212, 200, this::onClose);
         }
@@ -157,6 +159,7 @@ class EffectScreen extends BaseScreen {
             int slot = saved.size();
             addButton(Icon.PLUS, "New", column(slot), row(slot), 66,
                     () -> minecraft.gui.setScreen(new GradientScreen(this, target, null)));
+        help("Create a custom effect.");
         }
 
         for (HitboxConfig.Gradient gradient : saved) {
@@ -216,8 +219,7 @@ class EffectScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    protected void drawForeground(GuiGraphicsExtractor graphics) {
         drawPreview(graphics, target, target.line());
     }
 }
