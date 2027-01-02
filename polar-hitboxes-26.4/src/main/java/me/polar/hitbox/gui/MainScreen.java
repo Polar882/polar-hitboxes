@@ -5,6 +5,7 @@ import me.polar.hitbox.PolarHitbox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.resources.Identifier;
 
 import java.net.URI;
 
@@ -51,16 +52,15 @@ public class MainScreen extends BaseScreen {
     }
 
     private void addLinks() {
-        int space = left() - 10;
-        int w = space >= 104 ? 104 : 20;
-        addLink(Icon.DISCORD, "Discord", 16, w, "https://discord.gg/hzSHzbr4bV");
-        addLink(Icon.MODRINTH, "Modrinth", 38, w, "https://modrinth.com/user/Polar");
-        addLink(Icon.PAYPAL, "PayPal", 60, w, "https://paypal.me/Polar8822");
-        addLink(Icon.COFFEE, "BuyMeACoffee", 82, w, "https://buymeacoffee.com/polar882");
+        addLink("Discord", "discord", 16, "https://discord.gg/hzSHzbr4bV");
+        addLink("Modrinth", "modrinth", 38, "https://modrinth.com/user/Polar");
+        addLink("PayPal", "paypal", 60, "https://paypal.me/Polar8822");
+        addLink("BuyMeACoffee", "buymeacoffee", 82, "https://buymeacoffee.com/polar882");
     }
 
-    private void addLink(Icon icon, String name, int y, int w, String url) {
-        addLinkButton(icon, name, 4, y, w, () -> ConfirmLinkScreen.confirmLinkNow(this, URI.create(url), true));
+    private void addLink(String name, String file, int y, String url) {
+        Identifier logo = Identifier.fromNamespaceAndPath("polarhitbox", "textures/gui/links/" + file + ".png");
+        addLinkButton(name, logo, 4, y, () -> ConfirmLinkScreen.confirmLinkNow(this, URI.create(url), true));
     }
 
     private void confirm(boolean asking) {
@@ -84,9 +84,9 @@ public class MainScreen extends BaseScreen {
             graphics.centeredText(font, off, left() + 100, 186, 0xFFFF6B6B);
         }
         if (left() >= 82) {
-            graphics.text(font, "Made by Polar", 4, 4, MUTED, false);
+            graphics.text(font, "Made by Polar", 4, 4, 0xFFFFFFFF, false);
         } else {
-            graphics.text(font, "By Polar", 4, 4, MUTED, false);
+            graphics.text(font, "By Polar", 4, 4, 0xFFFFFFFF, false);
         }
         String key = "Toggle hitboxes: " + PolarHitbox.toggleKeyName().getString();
         graphics.centeredText(font, key, left() + 100, 158, TEXT);

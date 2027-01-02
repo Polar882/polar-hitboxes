@@ -6,11 +6,14 @@ import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import me.polar.hitbox.PolarHitbox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -115,6 +118,11 @@ abstract class BaseScreen extends Screen {
                     action.run();
                 }
             }
+
+            @Override
+            boolean clicks() {
+                return usable.getAsBoolean();
+            }
         });
     }
 
@@ -181,6 +189,11 @@ abstract class BaseScreen extends Screen {
                            double step, double current, DoubleConsumer setter) {
         controls.add(new Control(x, y, 200) {
             private double value = Math.clamp(current, min, max);
+
+            @Override
+            boolean clicks() {
+                return false;
+            }
 
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
@@ -269,6 +282,11 @@ abstract class BaseScreen extends Screen {
         controls.add(new Control(x, y, 200, h) {
             private float[] hsv = Colors.toHsv(get.getAsInt());
             private boolean onHue;
+
+            @Override
+            boolean clicks() {
+                return false;
+            }
 
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
@@ -454,16 +472,17 @@ abstract class BaseScreen extends Screen {
         }
     }
 
-    protected void addLinkButton(Icon icon, String text, int x, int y, int w, Runnable action) {
-        if (w > 20) {
-            addButton(icon, text, x, y, w, action);
-            return;
-        }
-        controls.add(new Control(x, y, w) {
+    protected void addLinkButton(String name, Identifier logo, int x, int y, Runnable action) {
+        boolean hasLogo = minecraft.getResourceManager().getResource(logo).isPresent();
+        controls.add(new Control(x, y, 20) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 frame(graphics, this, hovered, false);
-                icon.draw(graphics, x + 5, y + 4, ACCENT);
+                if (hasLogo) {
+                    graphics.blit(GuiPipeline.TEXTURED, logo, x + 3, y + 3, 0, 0, 14, 14, 14, 14);
+                } else {
+                    graphics.centeredText(font, name.substring(0, 1), x + 10, y + 6, TEXT);
+                }
             }
 
             @Override
@@ -471,7 +490,7 @@ abstract class BaseScreen extends Screen {
                 action.run();
             }
         });
-        help(text);
+        help(name);
     }
 
     @Override
@@ -496,6 +515,9 @@ abstract class BaseScreen extends Screen {
                 mouseY = event.y();
                 active = control;
                 setFocused(null);
+                if (control.clicks()) {
+                    AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
+                }
                 control.press(event.x());
                 return true;
             }
@@ -560,6 +582,10 @@ abstract class BaseScreen extends Screen {
         abstract void press(double mx);
 
         void drag(double mx) {
+        }
+
+        boolean clicks() {
+            return true;
         }
     }
 }
