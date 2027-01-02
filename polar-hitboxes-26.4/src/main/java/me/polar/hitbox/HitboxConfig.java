@@ -35,8 +35,14 @@ public class HitboxConfig {
         public String name;
         public int[] colors;
         public Animation animation;
+        public float speed;
 
-        public Gradient(String name, int[] colors, Animation animation) {
+        public float speed() {
+            return speed <= 0 ? 1 : speed;
+        }
+
+        public Gradient(String name, int[] colors, Animation animation, float speed) {
+            this.speed = speed;
             this.animation = animation;
             this.name = name;
             this.colors = colors;
@@ -50,6 +56,7 @@ public class HitboxConfig {
 
         public Effect effect = Effect.STATIC;
         public float speed = 1.0f;
+        public float customSpeed = 1.0f;
         public int[] palette;
         public String paletteName;
         public Animation animation;
@@ -76,7 +83,7 @@ public class HitboxConfig {
         }
 
         public int argb(double height) {
-            double time = Effect.clock(speed);
+            double time = Effect.clock(effect() == Effect.CUSTOM ? customSpeed : speed);
             return (opacity << 24) | (effect().rgb(color, palette, animation, time, height) & 0xFFFFFF);
         }
     }

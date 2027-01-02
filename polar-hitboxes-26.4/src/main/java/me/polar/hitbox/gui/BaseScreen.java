@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,8 +84,13 @@ abstract class BaseScreen extends Screen {
         button(icon, text, x, y, w, OFF, OFF, 0, () -> true, action);
     }
 
-    protected void addFilledButton(String text, int x, int y, int w, int fill, Runnable action) {
-        button(null, text, x, y, w, 0xFFFFFFFF, 0xFFFFFFFF, fill, () -> true, action);
+    protected void addFilledButton(Icon icon, String text, int x, int y, int w, int fill, Runnable action) {
+        button(icon, text, x, y, w, 0xFFFFFFFF, 0xFFFFFFFF, fill, () -> true, action);
+    }
+
+    protected void addResetButton(Icon icon, String text, int x, int y, int w, int fill, Runnable action) {
+        addFilledButton(icon, text, x, y, w, fill, action);
+        controls.get(controls.size() - 1).sound = Sounds.RESET;
     }
 
     private void button(Icon icon, String text, int x, int y, int w, int textColor, int iconColor, int fill,
@@ -112,6 +118,11 @@ abstract class BaseScreen extends Screen {
                 if (usable.getAsBoolean()) {
                     action.run();
                 }
+            }
+
+            @Override
+            boolean clickable() {
+                return usable.getAsBoolean();
             }
         });
     }
@@ -211,14 +222,14 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addEffect(String label, Effect effect, int[] palette, HitboxConfig.Line line,
-                             int x, int y, int w, Animation animation, BooleanSupplier selected, Runnable action) {
+                             int x, int y, int w, Animation animation, float speed, BooleanSupplier selected, Runnable action) {
         controls.add(new Control(x, y, w, 18) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 boolean chosen = selected.getAsBoolean();
                 frame(graphics, this, hovered, chosen);
                 graphics.centeredText(font, label, x + w / 2, y + 3, chosen ? ACCENT : TEXT);
-                swatch(graphics, effect, line.color, palette, animation, line.speed, x + 6, y + 13, w - 12, 2);
+                swatch(graphics, effect, line.color, palette, animation, speed, x + 6, y + 13, w - 12, 2);
             }
 
             @Override
@@ -267,6 +278,10 @@ abstract class BaseScreen extends Screen {
         controls.add(new Control(x, y, 200, h) {
             private float[] hsv = Colors.toHsv(get.getAsInt());
             private boolean onHue;
+
+            {
+                sound = null;
+            }
 
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
@@ -424,6 +439,9 @@ abstract class BaseScreen extends Screen {
                 mouseY = event.y();
                 active = control;
                 setFocused(null);
+                if (control.sound != null && control.clickable()) {
+                    Sounds.play(control.sound);
+                }
                 control.press(event.x());
                 return true;
             }
@@ -466,6 +484,7 @@ abstract class BaseScreen extends Screen {
         final int h;
         float step;
         float hover;
+        SoundEvent sound = Sounds.CLICK;
 
         Control(int x, int y, int w) {
             this(x, y, w, 20);
@@ -487,6 +506,10 @@ abstract class BaseScreen extends Screen {
         abstract void press(double mx);
 
         void drag(double mx) {
+        }
+
+        boolean clickable() {
+            return true;
         }
     }
 }

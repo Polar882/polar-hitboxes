@@ -1,0 +1,12 @@
+{
+  "click": {
+    "sounds": [
+      "polarhitbox:click"
+    ]
+  },
+  "reset": {
+    "sounds": [
+      "polarhitbox:reset"
+    ]
+  }
+}

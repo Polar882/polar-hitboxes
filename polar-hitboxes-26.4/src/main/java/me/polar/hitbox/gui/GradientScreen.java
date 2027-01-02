@@ -38,7 +38,7 @@ class GradientScreen extends BaseScreen {
         HitboxConfig.Line line = target.line();
         draft = new HitboxConfig.Line(line.color, line.width);
         draft.opacity = line.opacity;
-        draft.speed = line.speed;
+        draft.customSpeed = editing == null ? 1 : editing.speed();
         draft.effect = Effect.CUSTOM;
         draft.animation = editing == null || editing.animation == null ? Animation.FLOW : editing.animation;
         update();
@@ -65,16 +65,18 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addButton(Icon.STAR, "Animation: " + draft.animation.label, left, 150, 200, () -> {
+        addButton(Icon.STAR, "Animation: " + draft.animation.label, left, 140, 200, () -> {
             draft.animation = draft.animation.next();
             rebuildWidgets();
         });
 
-        addPicker(left, 64, 50, () -> colors.get(selected), this::setColor);
-        addHex(left, 118, 200, () -> colors.get(selected), this::setColor);
+        addSlider("Speed", "x", left, 162, 0.1, 3, 0.1, draft.customSpeed, v -> draft.customSpeed = (float) v);
+
+        addPicker(left, 64, 40, () -> colors.get(selected), this::setColor);
+        addHex(left, 108, 200, () -> colors.get(selected), this::setColor);
 
         if (colors.size() > 2) {
-            addButton("Remove this color", left, 174, 200, () -> {
+            addButton(Icon.TRASH, "Remove this color", left, 184, 200, () -> {
                 colors.remove(selected);
                 selected = Math.min(selected, colors.size() - 1);
                 update();
@@ -82,8 +84,8 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addButton(Icon.CHECK, "Save", left, 198, 98, this::saveGradient);
-        addButton("Cancel", left + 102, 198, 98, this::onClose);
+        addButton(Icon.CHECK, "Save", left, 208, 98, this::saveGradient);
+        addButton(Icon.CROSS, "Cancel", left + 102, 208, 98, this::onClose);
     }
 
     private void setColor(int color) {
@@ -107,7 +109,7 @@ class GradientScreen extends BaseScreen {
         }
 
         if (editing == null) {
-            config.gradients.add(new HitboxConfig.Gradient(unique, draft.palette.clone(), draft.animation));
+            config.gradients.add(new HitboxConfig.Gradient(unique, draft.palette.clone(), draft.animation, draft.customSpeed));
             apply(target.line(), unique);
         } else {
             for (Target each : Target.values()) {
@@ -119,6 +121,7 @@ class GradientScreen extends BaseScreen {
             editing.name = unique;
             editing.colors = draft.palette.clone();
             editing.animation = draft.animation;
+            editing.speed = draft.customSpeed;
         }
 
         effects.showCustom();
@@ -130,6 +133,7 @@ class GradientScreen extends BaseScreen {
         line.palette = draft.palette.clone();
         line.paletteName = paletteName;
         line.animation = draft.animation;
+        line.customSpeed = draft.customSpeed;
     }
 
     private boolean taken(String candidate) {
@@ -147,7 +151,7 @@ class GradientScreen extends BaseScreen {
 
     @Override
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
-        swatch(graphics, Effect.CUSTOM, draft.color, draft.palette, draft.animation, draft.speed, left(), 144, 200, 5);
+        swatch(graphics, Effect.CUSTOM, draft.color, draft.palette, draft.animation, draft.customSpeed, left(), 132, 200, 5);
     }
 
     @Override

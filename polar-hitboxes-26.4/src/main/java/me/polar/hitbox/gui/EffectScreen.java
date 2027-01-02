@@ -36,8 +36,8 @@ class EffectScreen extends BaseScreen {
         int left = left();
 
         if (deleting != null) {
-            addFilledButton("Yes, delete", left, 110, 98, 0xFF9E2B2B, this::delete);
-            addFilledButton("Cancel", left + 102, 110, 98, 0xFF2E7D4A, () -> {
+            addFilledButton(Icon.TRASH, "Yes, delete", left, 110, 98, 0xFF9E2B2B, this::delete);
+            addFilledButton(Icon.CROSS, "Cancel", left + 102, 110, 98, 0xFF2E7D4A, () -> {
                 deleting = null;
                 rebuildWidgets();
             });
@@ -50,13 +50,13 @@ class EffectScreen extends BaseScreen {
         if (customTab) {
             buildCustom(line);
         } else {
-            addEffect(Effect.STATIC.label, Effect.STATIC, null, line, left, 38, 200, null,
+            addEffect(Effect.STATIC.label, Effect.STATIC, null, line, left, 38, 200, null, line.speed,
                     () -> line.effect() == Effect.STATIC, () -> choose(line, Effect.STATIC));
 
             List<Effect> effects = animated();
             for (int i = scroll * 3; i < Math.min(effects.size(), (scroll + ROWS) * 3); i++) {
                 Effect effect = effects.get(i);
-                addEffect(effect.label, effect, null, line, column(i), 62 + (i / 3 - scroll) * 19, 64, null,
+                addEffect(effect.label, effect, null, line, column(i), 62 + (i / 3 - scroll) * 19, 64, null, line.speed,
                         () -> line.effect() == effect, () -> choose(line, effect));
             }
         }
@@ -64,12 +64,12 @@ class EffectScreen extends BaseScreen {
         if (line.effect() == Effect.STATIC && !customTab) {
             addPicker(left, 178, 31, () -> line.color, color -> line.color = color);
             addHex(left, 212, 120, () -> line.color, color -> line.color = color);
-            addButton("Done", left + 124, 212, 76, this::onClose);
+            addButton(Icon.CHECK, "Done", left + 124, 212, 76, this::onClose);
         } else {
-            if (line.effect() != Effect.STATIC) {
-                addSlider("Speed", "x", left, customTab ? 166 : 182, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
+            if (!customTab && line.effect() != Effect.STATIC && line.effect() != Effect.CUSTOM) {
+                addSlider("Speed", "x", left, 182, 0.1, 3, 0.1, line.speed, v -> line.speed = (float) v);
             }
-            addButton("Done", left, customTab ? 214 : 212, 200, this::onClose);
+            addButton(Icon.CHECK, "Done", left, customTab ? 214 : 212, 200, this::onClose);
         }
     }
 
@@ -142,27 +142,28 @@ class EffectScreen extends BaseScreen {
 
         for (int i = 0; i < saved.size() && i < MAX_CUSTOM; i++) {
             HitboxConfig.Gradient gradient = saved.get(i);
-            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66, gradient.animation,
+            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66, gradient.animation, gradient.speed(),
                     () -> isSelected(line, gradient), () -> {
                         line.effect = Effect.CUSTOM;
                         line.palette = gradient.colors.clone();
                         line.paletteName = gradient.name;
                         line.animation = gradient.animation;
+                        line.customSpeed = gradient.speed();
                         rebuildWidgets();
                     });
         }
 
         if (saved.size() < MAX_CUSTOM) {
             int slot = saved.size();
-            addButton("+ New", column(slot), row(slot), 66,
+            addButton(Icon.PLUS, "New", column(slot), row(slot), 66,
                     () -> minecraft.gui.setScreen(new GradientScreen(this, target, null)));
         }
 
         for (HitboxConfig.Gradient gradient : saved) {
             if (isSelected(line, gradient)) {
-                addButton("Edit", left(), 190, 98,
+                addButton(Icon.STYLE, "Edit", left(), 190, 98,
                         () -> minecraft.gui.setScreen(new GradientScreen(this, target, gradient)));
-                addButton("Delete", left() + 102, 190, 98, () -> {
+                addButton(Icon.TRASH, "Delete", left() + 102, 190, 98, () -> {
                     deleting = gradient;
                     rebuildWidgets();
                 });

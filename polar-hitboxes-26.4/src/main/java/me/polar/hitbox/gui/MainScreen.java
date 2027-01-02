@@ -18,11 +18,11 @@ public class MainScreen extends BaseScreen {
         int x = left();
 
         if (confirmingReset) {
-            addFilledButton("Yes, reset", x, 110, 98, 0xFF9E2B2B, () -> {
+            addResetButton(Icon.RESET, "Yes, reset", x, 110, 98, 0xFF9E2B2B, () -> {
                 HitboxConfig.reset();
                 confirm(false);
             });
-            addFilledButton("Cancel", x + 102, 110, 98, 0xFF2E7D4A, () -> confirm(false));
+            addFilledButton(Icon.CROSS, "Cancel", x + 102, 110, 98, 0xFF2E7D4A, () -> confirm(false));
             return;
         }
 
