@@ -1,11 +1,14 @@
 package me.polar.hitbox.gui;
 
+import me.polar.hitbox.Animation;
 import me.polar.hitbox.Colors;
 import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
+import me.polar.hitbox.PolarHitbox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -208,14 +211,14 @@ abstract class BaseScreen extends Screen {
     }
 
     protected void addEffect(String label, Effect effect, int[] palette, HitboxConfig.Line line,
-                             int x, int y, int w, BooleanSupplier selected, Runnable action) {
+                             int x, int y, int w, Animation animation, BooleanSupplier selected, Runnable action) {
         controls.add(new Control(x, y, w, 18) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 boolean chosen = selected.getAsBoolean();
                 frame(graphics, this, hovered, chosen);
                 graphics.centeredText(font, label, x + w / 2, y + 3, chosen ? ACCENT : TEXT);
-                swatch(graphics, effect, line.color, palette, line.speed, x + 6, y + 13, w - 12, 2);
+                swatch(graphics, effect, line.color, palette, animation, line.speed, x + 6, y + 13, w - 12, 2);
             }
 
             @Override
@@ -251,11 +254,11 @@ abstract class BaseScreen extends Screen {
         });
     }
 
-    protected void swatch(GuiGraphicsExtractor graphics, Effect effect, int base, int[] palette, float speed,
+    protected void swatch(GuiGraphicsExtractor graphics, Effect effect, int base, int[] palette, Animation animation, float speed,
                           int x, int y, int w, int h) {
         double time = Effect.clock(speed);
         for (int i = 0; i < w; i++) {
-            int color = effect.rgb(base, palette, time, i / (double) w);
+            int color = effect.rgb(base, palette, animation, time, i / (double) w);
             graphics.fill(x + i, y, x + i + 1, y + h, 0xFF000000 | color);
         }
     }
@@ -406,12 +409,21 @@ abstract class BaseScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!(getFocused() instanceof EditBox) && PolarHitbox.pressedInMenu(event)) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         for (Control control : controls) {
             if (control.contains(event.x(), event.y())) {
                 mouseX = event.x();
                 mouseY = event.y();
                 active = control;
+                setFocused(null);
                 control.press(event.x());
                 return true;
             }

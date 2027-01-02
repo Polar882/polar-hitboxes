@@ -4,6 +4,7 @@ import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +17,7 @@ class EffectScreen extends BaseScreen {
 
     private boolean customTab;
     private int scroll;
+    private boolean draggingBar;
     private HitboxConfig.Gradient deleting;
 
     EffectScreen(Screen parent, Target target) {
@@ -48,13 +50,13 @@ class EffectScreen extends BaseScreen {
         if (customTab) {
             buildCustom(line);
         } else {
-            addEffect(Effect.STATIC.label, Effect.STATIC, null, line, left, 38, 200,
+            addEffect(Effect.STATIC.label, Effect.STATIC, null, line, left, 38, 200, null,
                     () -> line.effect() == Effect.STATIC, () -> choose(line, Effect.STATIC));
 
             List<Effect> effects = animated();
             for (int i = scroll * 3; i < Math.min(effects.size(), (scroll + ROWS) * 3); i++) {
                 Effect effect = effects.get(i);
-                addEffect(effect.label, effect, null, line, column(i), 62 + (i / 3 - scroll) * 19, 64,
+                addEffect(effect.label, effect, null, line, column(i), 62 + (i / 3 - scroll) * 19, 64, null,
                         () -> line.effect() == effect, () -> choose(line, effect));
             }
         }
@@ -91,12 +93,48 @@ class EffectScreen extends BaseScreen {
         if (customTab || deleting != null) {
             return false;
         }
-        int next = Math.clamp(scroll - (int) Math.signum(scrollY), 0, rows() - ROWS);
+        scrollTo(scroll - (int) Math.signum(scrollY));
+        return true;
+    }
+
+    private void scrollTo(int row) {
+        int next = Math.clamp(row, 0, rows() - ROWS);
         if (next != scroll) {
             scroll = next;
             rebuildWidgets();
         }
-        return true;
+    }
+
+    private void dragBar(double mouseY) {
+        double amount = Math.clamp((mouseY - 62) / (ROWS * 19 - 1), 0.0, 1.0);
+        scrollTo((int) Math.round(amount * (rows() - ROWS)));
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        boolean onBar = event.x() >= left() + 194 && event.x() <= left() + 204
+                && event.y() >= 62 && event.y() < 62 + ROWS * 19;
+        if (onBar && !customTab && deleting == null) {
+            draggingBar = true;
+            dragBar(event.y());
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingBar) {
+            dragBar(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        draggingBar = false;
+        return super.mouseReleased(event);
     }
 
     private void buildCustom(HitboxConfig.Line line) {
@@ -104,11 +142,12 @@ class EffectScreen extends BaseScreen {
 
         for (int i = 0; i < saved.size() && i < MAX_CUSTOM; i++) {
             HitboxConfig.Gradient gradient = saved.get(i);
-            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66,
+            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66, gradient.animation,
                     () -> isSelected(line, gradient), () -> {
                         line.effect = Effect.CUSTOM;
                         line.palette = gradient.colors.clone();
                         line.paletteName = gradient.name;
+                        line.animation = gradient.animation;
                         rebuildWidgets();
                     });
         }

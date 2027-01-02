@@ -46,7 +46,7 @@ public final class HitboxRenderer {
             }
             boolean own = player == client.player;
             boolean boxShown = own ? config.showOwn : config.showPlayers;
-            boolean lookShown = config.showDirection && (!own || config.showOwn);
+            boolean lookShown = config.showDirection && !own;
             if (player == client.getCameraEntity() && client.options.getCameraType().isFirstPerson()) {
                 continue;
             }
@@ -72,50 +72,74 @@ public final class HitboxRenderer {
 
     private static void box(AABB box, HitboxConfig.Line line) {
         float width = line.width();
+        boolean flows = line.effect().flows();
+        boolean trim = line.opacity < 255 && width > 1.5f;
 
-        if (line.effect().flows()) {
+        if (flows || trim) {
             double distance = Minecraft.getInstance().getCameraEntity().position().distanceTo(box.getCenter());
-            int segments = (int) Math.clamp(480 / Math.max(distance, 1), 24, 128);
-            flowingEdges(box, line, width, segments);
+            int segments = flows ? (int) Math.clamp(480 / Math.max(distance, 1), 24, 128) : 1;
+            edges(box, line, width, segments, trim);
         } else {
             Gizmos.addGizmo(new CuboidGizmo(box, GizmoStyle.stroke(line.argb(0.5), width), false));
         }
 
         if (width > 1.5f) {
             for (int corner = 0; corner < 8; corner++) {
-                Vec3 position = new Vec3(
-                        (corner & 1) == 0 ? box.minX : box.maxX,
-                        (corner & 2) == 0 ? box.minY : box.maxY,
-                        (corner & 4) == 0 ? box.minZ : box.maxZ);
-                Gizmos.point(position, line.argb((corner & 2) == 0 ? 0 : 1), width);
+                Gizmos.point(corner(box, corner), line.argb((corner & 2) == 0 ? 0 : 1), width);
             }
         }
     }
 
-    private static void flowingEdges(AABB box, HitboxConfig.Line line, float width, int segments) {
-        double[] xs = {box.minX, box.maxX};
-        double[] zs = {box.minZ, box.maxZ};
-        double step = box.getYsize() / segments;
+    private static Vec3 corner(AABB box, int index) {
+        return new Vec3(
+                (index & 1) == 0 ? box.minX : box.maxX,
+                (index & 2) == 0 ? box.minY : box.maxY,
+                (index & 4) == 0 ? box.minZ : box.maxZ);
+    }
 
-        for (double x : xs) {
-            for (double z : zs) {
-                for (int i = 0; i < segments; i++) {
-                    double y = box.minY + i * step;
-                    edge(new Vec3(x, y, z), new Vec3(x, y + step, z), line.argb((i + 0.5) / segments), width);
+    private static void edges(AABB box, HitboxConfig.Line line, float width, int segments, boolean trim) {
+        for (int a = 0; a < 8; a++) {
+            for (int bit = 1; bit < 8; bit <<= 1) {
+                if ((a & bit) != 0) {
+                    continue;
+                }
+                Vec3 from = corner(box, a);
+                Vec3 to = corner(box, a | bit);
+
+                if (trim) {
+                    Vec3 along = to.subtract(from);
+                    double length = along.length();
+                    Vec3 direction = along.scale(1 / length);
+                    Vec3 start = from.add(direction.scale(Math.min(gap(from, direction, width), length / 3)));
+                    to = to.subtract(direction.scale(Math.min(gap(to, direction, width), length / 3)));
+                    from = start;
+                }
+
+                boolean vertical = bit == 2;
+                int parts = vertical ? segments : 1;
+                Vec3 step = to.subtract(from).scale(1.0 / parts);
+                for (int i = 0; i < parts; i++) {
+                    double height = vertical ? (i + 0.5) / parts : (a & 2) >> 1;
+                    edge(from.add(step.scale(i)), from.add(step.scale(i + 1)), line.argb(height), width);
                 }
             }
         }
+    }
 
-        for (int level = 0; level < 2; level++) {
-            double y = level == 0 ? box.minY : box.maxY;
-            int color = line.argb(level);
-            for (double z : zs) {
-                edge(new Vec3(box.minX, y, z), new Vec3(box.maxX, y, z), color, width);
-            }
-            for (double x : xs) {
-                edge(new Vec3(x, y, box.minZ), new Vec3(x, y, box.maxZ), color, width);
-            }
+    private static double gap(Vec3 corner, Vec3 direction, float width) {
+        Minecraft client = Minecraft.getInstance();
+        float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        Vec3 camera = client.getCameraEntity().getEyePosition(partialTick);
+        if (!client.options.getCameraType().isFirstPerson()) {
+            camera = camera.subtract(client.getCameraEntity().getViewVector(partialTick).scale(4));
         }
+
+        Vec3 towards = camera.subtract(corner);
+        double distance = towards.length();
+        double pixel = 2 * Math.tan(Math.toRadians(client.options.fov().get()) / 2) * distance
+                / client.getWindow().getHeight();
+        double angle = Math.max(0.25, direction.cross(towards.normalize()).length());
+        return width / 2 * pixel / angle;
     }
 
     private static void edge(Vec3 from, Vec3 to, int color, float width) {

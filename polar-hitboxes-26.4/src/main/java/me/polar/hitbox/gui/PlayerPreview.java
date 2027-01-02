@@ -280,45 +280,58 @@ class PlayerPreview {
         float[] xs = {-halfWidth, halfWidth};
         float[] ys = {0, boxHeight};
         float[] zs = {-halfWidth, halfWidth};
-        int segments = style.effect().flows() ? 96 : 1;
         float thickness = style.width() / 2;
+        float inset = thickness > 0.75f ? thickness / 2 : 0;
+
+        float[][] points = new float[8][];
+        for (int v = 0; v < 8; v++) {
+            points[v] = project(xs[v & 1], ys[(v >> 1) & 1], zs[(v >> 2) & 1]);
+        }
 
         for (int a = 0; a < 8; a++) {
             for (int bit = 1; bit < 8; bit <<= 1) {
-                int b = a | bit;
-                boolean hidden = (a & 4) == 0 && (b & 4) == 0 || bit == 4 && (a & 1) == 1;
-                if (b == a || hidden != behind) {
+                boolean hidden = (a & 4) == 0 && ((a | bit) & 4) == 0 || bit == 4 && (a & 1) == 1;
+                if ((a & bit) != 0 || hidden != behind) {
                     continue;
                 }
-                float[] from = {xs[a & 1], ys[(a >> 1) & 1], zs[(a >> 2) & 1]};
-                float[] to = {xs[b & 1], ys[(b >> 1) & 1], zs[(b >> 2) & 1]};
-                int parts = bit == 2 ? segments : 1;
+                float[] from = points[a];
+                float[] to = points[a | bit];
+                float length = (float) Math.hypot(to[0] - from[0], to[1] - from[1]);
+                if (length <= inset * 2) {
+                    continue;
+                }
+
+                boolean vertical = bit == 2;
+                int parts = vertical && style.effect().flows() ? Math.clamp(Math.round(length / 2), 1, 96) : 1;
+                float first = inset / length;
+                float span = 1 - first * 2;
 
                 for (int i = 0; i < parts; i++) {
-                    float start = i / (float) parts;
-                    float end = (i + 1) / (float) parts;
-                    double height = bit == 2 ? (start + end) / 2 : (a >> 1) & 1;
+                    float start = first + span * i / parts;
+                    float end = first + span * (i + 1) / parts;
+                    double height = vertical ? (i + 0.5) / parts : (a >> 1) & 1;
                     line(graphics,
-                            project(mix(from[0], to[0], start), mix(from[1], to[1], start), mix(from[2], to[2], start)),
-                            project(mix(from[0], to[0], end), mix(from[1], to[1], end), mix(from[2], to[2], end)),
+                            new float[]{mix(from[0], to[0], start), mix(from[1], to[1], start)},
+                            new float[]{mix(from[0], to[0], end), mix(from[1], to[1], end)},
                             thickness, faded(style.argb(height)));
                 }
-                corner(graphics, project(from[0], from[1], from[2]), thickness, faded(style.argb((a >> 1) & 1)));
-                corner(graphics, project(to[0], to[1], to[2]), thickness, faded(style.argb((b >> 1) & 1)));
+            }
+        }
+
+        for (int v = 0; v < 8; v++) {
+            boolean hidden = v == 1 || v == 3;
+            if (inset > 0 && hidden == behind) {
+                corner(graphics, points[v], thickness, faded(style.argb((v >> 1) & 1)));
             }
         }
     }
 
     private void corner(GuiGraphicsExtractor graphics, float[] at, float thickness, int color) {
-        if (thickness <= 0.75f) {
-            return;
-        }
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(at[0], at[1]);
-        pose.scale(1f / DETAIL, 1f / DETAIL);
-        int half = Math.round(thickness * DETAIL / 2);
-        graphics.fill(-half, -half, half, half, color);
+        pose.scale(thickness / 1000, thickness / 1000);
+        graphics.fill(-500, -500, 500, 500, color);
         pose.popMatrix();
     }
 
@@ -350,15 +363,13 @@ class PlayerPreview {
     private void line(GuiGraphicsExtractor graphics, float[] from, float[] to, float thickness, int color) {
         float dx = to[0] - from[0];
         float dy = to[1] - from[1];
-        int length = Math.round((float) Math.hypot(dx, dy) * DETAIL);
-        int thick = Math.max(DETAIL / 2, Math.round(thickness * DETAIL));
 
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(from[0], from[1]);
         pose.rotate((float) Math.atan2(dy, dx));
-        pose.scale(1f / DETAIL, 1f / DETAIL);
-        graphics.fill(0, -thick / 2, length, thick - thick / 2, color);
+        pose.scale((float) Math.hypot(dx, dy) / 1000, Math.max(0.5f, thickness) / 1000);
+        graphics.fill(0, -500, 1000, 500, color);
         pose.popMatrix();
     }
 

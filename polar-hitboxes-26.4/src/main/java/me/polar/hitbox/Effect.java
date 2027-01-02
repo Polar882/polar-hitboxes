@@ -3,6 +3,7 @@ package me.polar.hitbox;
 public enum Effect {
     STATIC("Static"),
     CHROMA("Chroma"),
+    RAINBOW("Rainbow", 0xFF0000, 0xFF9900, 0xFFEE00, 0x00DD44, 0x0099FF, 0x8833FF),
     FIRE("Fire"),
     ICE("Ice", 0xF0FCFF, 0x8FE3FF, 0x2F8CFF, 0x8FE3FF),
     MIAMI("Miami", 0xFF2A9D, 0xB14CFF, 0x00E5FF, 0xB14CFF),
@@ -37,7 +38,6 @@ public enum Effect {
     MELON("Melon", 0x2D6A4F, 0x95D5B2, 0xFF4D6D, 0xFFB3C1),
     SPOOKY("Spooky", 0xFF7B00, 0x1A0033, 0x7B2CBF, 0x1A0033),
     SHADOW("Shadow", 0x000000, 0x2B2D42, 0x8D99AE, 0x2B2D42),
-    RAINBOW("Rainbow", 0xFF0000, 0xFF9900, 0xFFEE00, 0x00DD44, 0x0099FF, 0x8833FF),
     CUSTOM("Custom");
 
     public final String label;
@@ -56,20 +56,16 @@ public enum Effect {
         return System.currentTimeMillis() % 1_000_000 / 1000.0 * speed;
     }
 
-    public int rgb(int base, int[] custom, double time, double height) {
+    public int rgb(int base, int[] custom, Animation animation, double time, double height) {
         return switch (this) {
             case STATIC -> base;
             case CHROMA -> Colors.hsv((float) (time * 0.25 % 1), 1, 1);
             case FIRE -> fire(time, height);
-            case CUSTOM -> custom == null || custom.length == 0 ? base : gradient(custom, height * 0.8 - time * 0.3);
-            default -> gradient(palette, height * 0.8 - time * 0.3);
+            case CUSTOM -> custom == null || custom.length == 0
+                    ? base
+                    : (animation == null ? Animation.FLOW : animation).rgb(custom, time, height);
+            default -> Animation.loop(palette, height * 0.8 - time * 0.3);
         };
-    }
-
-    private static int gradient(int[] colors, double phase) {
-        double position = (phase - Math.floor(phase)) * colors.length;
-        int index = (int) position % colors.length;
-        return Colors.mix(colors[index], colors[(index + 1) % colors.length], position - (int) position);
     }
 
     private static int fire(double time, double height) {

@@ -1,5 +1,6 @@
 package me.polar.hitbox.gui;
 
+import me.polar.hitbox.Animation;
 import me.polar.hitbox.Effect;
 import me.polar.hitbox.HitboxConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -39,6 +40,7 @@ class GradientScreen extends BaseScreen {
         draft.opacity = line.opacity;
         draft.speed = line.speed;
         draft.effect = Effect.CUSTOM;
+        draft.animation = editing == null || editing.animation == null ? Animation.FLOW : editing.animation;
         update();
     }
 
@@ -63,11 +65,16 @@ class GradientScreen extends BaseScreen {
             });
         }
 
+        addButton(Icon.STAR, "Animation: " + draft.animation.label, left, 150, 200, () -> {
+            draft.animation = draft.animation.next();
+            rebuildWidgets();
+        });
+
         addPicker(left, 64, 50, () -> colors.get(selected), this::setColor);
         addHex(left, 118, 200, () -> colors.get(selected), this::setColor);
 
         if (colors.size() > 2) {
-            addButton("Remove this color", left, 152, 200, () -> {
+            addButton("Remove this color", left, 174, 200, () -> {
                 colors.remove(selected);
                 selected = Math.min(selected, colors.size() - 1);
                 update();
@@ -75,8 +82,8 @@ class GradientScreen extends BaseScreen {
             });
         }
 
-        addButton(Icon.CHECK, "Save", left, 178, 98, this::saveGradient);
-        addButton("Cancel", left + 102, 178, 98, this::onClose);
+        addButton(Icon.CHECK, "Save", left, 198, 98, this::saveGradient);
+        addButton("Cancel", left + 102, 198, 98, this::onClose);
     }
 
     private void setColor(int color) {
@@ -100,7 +107,7 @@ class GradientScreen extends BaseScreen {
         }
 
         if (editing == null) {
-            config.gradients.add(new HitboxConfig.Gradient(unique, draft.palette.clone()));
+            config.gradients.add(new HitboxConfig.Gradient(unique, draft.palette.clone(), draft.animation));
             apply(target.line(), unique);
         } else {
             for (Target each : Target.values()) {
@@ -111,6 +118,7 @@ class GradientScreen extends BaseScreen {
             }
             editing.name = unique;
             editing.colors = draft.palette.clone();
+            editing.animation = draft.animation;
         }
 
         effects.showCustom();
@@ -121,6 +129,7 @@ class GradientScreen extends BaseScreen {
         line.effect = Effect.CUSTOM;
         line.palette = draft.palette.clone();
         line.paletteName = paletteName;
+        line.animation = draft.animation;
     }
 
     private boolean taken(String candidate) {
@@ -138,7 +147,7 @@ class GradientScreen extends BaseScreen {
 
     @Override
     protected void drawBackdrop(GuiGraphicsExtractor graphics) {
-        swatch(graphics, Effect.CUSTOM, draft.color, draft.palette, draft.speed, left(), 144, 200, 5);
+        swatch(graphics, Effect.CUSTOM, draft.color, draft.palette, draft.animation, draft.speed, left(), 144, 200, 5);
     }
 
     @Override
