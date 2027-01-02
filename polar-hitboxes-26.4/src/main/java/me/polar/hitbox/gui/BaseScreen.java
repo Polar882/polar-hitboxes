@@ -34,6 +34,11 @@ abstract class BaseScreen extends Screen {
     private static final int ON = 0xFF5CE08A;
     private static final int OFF = 0xFFFF6B6B;
 
+    private static double rawX;
+    private static double rawY;
+    private double restX;
+    private double restY;
+    private boolean moved;
     private EditBox hex;
     private String shownHelp;
     private long helpSince;
@@ -69,7 +74,15 @@ abstract class BaseScreen extends Screen {
         active = null;
         hex = null;
         nameBox = null;
+        restX = rawX;
+        restY = rawY;
+        moved = false;
+        shownHelp = null;
+        helpOwner = null;
+        helpProgress = 0;
         build();
+        mouseX = rawX;
+        mouseY = rawY - top();
     }
 
     protected int left() {
@@ -482,7 +495,7 @@ abstract class BaseScreen extends Screen {
         graphics.pose().translate(0, top);
         drawForeground(graphics);
         graphics.pose().popMatrix();
-        drawHelp(graphics, help, step);
+        drawHelp(graphics, moved ? help : null, step);
     }
 
     protected void drawForeground(GuiGraphicsExtractor graphics) {
@@ -529,40 +542,12 @@ abstract class BaseScreen extends Screen {
         int y = Math.clamp(helpOwner.y + top() + helpOwner.h / 2 - boxHeight / 2, 2,
                 Math.max(2, height - boxHeight - 2));
 
-        roundedPane(graphics, x, y, boxWidth, boxHeight, alpha(0xB42A2F3E));
+        Smooth.panel(graphics, x, y, boxWidth, boxHeight, 6, alpha(0xB42A2F3E), 0);
         if (helpAlpha > 0.08f) {
             for (int i = 0; i < lines.size(); i++) {
                 graphics.text(font, lines.get(i), x + 8, y + 7 + i * 11, alpha(0xFFF2F4FA), false);
             }
         }
-    }
-
-    private void roundedPane(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
-        int scale = (int) Math.round((double) minecraft.getWindow().getGuiScale());
-        int width = w * scale;
-        int height = h * scale;
-        int radius = 6 * scale;
-        int soft = color & 0xFFFFFF;
-
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(x, y);
-        graphics.pose().scale(1f / scale, 1f / scale);
-        graphics.fill(0, radius, width, height - radius, color);
-        for (int row = 0; row < radius; row++) {
-            double dy = radius - row - 0.5;
-            double inset = radius - Math.sqrt(radius * radius - dy * dy);
-            int solid = (int) Math.ceil(inset);
-            int edge = (int) Math.round((color >>> 24) * (solid - inset)) << 24 | soft;
-
-            for (int line : new int[]{row, height - 1 - row}) {
-                graphics.fill(solid, line, width - solid, line + 1, color);
-                if (solid > 0) {
-                    graphics.fill(solid - 1, line, solid, line + 1, edge);
-                    graphics.fill(width - solid, line, width - solid + 1, line + 1, edge);
-                }
-            }
-        }
-        graphics.pose().popMatrix();
     }
 
     private int alpha(int argb) {
@@ -574,7 +559,8 @@ abstract class BaseScreen extends Screen {
         controls.add(new Control(x, y, 20) {
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
-                frame(graphics, this, hovered, false);
+                Smooth.panel(graphics, x, y, w, h, 6, blend(0x60323848, 0x90454D63, hover),
+                        blend(BORDER, ACCENT, hover));
                 if (hasLogo) {
                     graphics.blit(GuiPipeline.TEXTURED, logo, x + 3, y + 3, 0, 0, 14, 14, 14, 14);
                 } else {
@@ -592,6 +578,9 @@ abstract class BaseScreen extends Screen {
 
     @Override
     public void mouseMoved(double x, double y) {
+        rawX = x;
+        rawY = y;
+        moved |= Math.abs(x - restX) + Math.abs(y - restY) > 2;
         mouseX = x;
         mouseY = y - top();
     }
@@ -608,6 +597,8 @@ abstract class BaseScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         for (Control control : controls) {
             if (control.contains(event.x(), event.y() - top())) {
+                rawX = event.x();
+                rawY = event.y();
                 mouseX = event.x();
                 mouseY = event.y() - top();
                 active = control;

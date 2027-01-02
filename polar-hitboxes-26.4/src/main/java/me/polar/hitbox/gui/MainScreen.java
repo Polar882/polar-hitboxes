@@ -84,10 +84,6 @@ public class MainScreen extends BaseScreen {
             graphics.centeredText(font, "Your custom effects are kept.", left() + 100, 90, MUTED);
             return;
         }
-        if (!cfg().enabled) {
-            String off = "All hitboxes are OFF - press " + PolarHitbox.toggleKeyName().getString();
-            graphics.centeredText(font, off, left() + 100, 186, 0xFFFF6B6B);
-        }
         if (left() >= 82) {
             graphics.text(font, "Made by Polar", 4, 4 - top(), 0xFFFFFFFF, false);
         } else {

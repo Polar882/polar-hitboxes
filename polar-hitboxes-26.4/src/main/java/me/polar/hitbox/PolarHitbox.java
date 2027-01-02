@@ -24,7 +24,7 @@ public class PolarHitbox implements ClientModInitializer {
 
     private static void flip() {
         HitboxConfig config = HitboxConfig.get();
-        config.enabled = !config.enabled;
+        config.toggleAll();
         HitboxConfig.save();
     }
 
@@ -50,7 +50,7 @@ public class PolarHitbox implements ClientModInitializer {
             while (toggle.consumeClick()) {
                 flip();
                 if (client.player != null) {
-                    client.player.sendOverlayMessage(state("Hitboxes", HitboxConfig.get().enabled));
+                    client.player.sendOverlayMessage(state("Hitboxes", HitboxConfig.get().anyOn()));
                 }
             }
         });

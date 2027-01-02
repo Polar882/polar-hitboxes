@@ -8,7 +8,7 @@ public enum Animation {
     BOUNCE("Bounce"),
     STRIPES("Stripes"),
     BLINK("Blink"),
-    SPARKLE("Sparkle");
+    SHIMMER("Shimmer");
 
     public final String label;
 
@@ -29,7 +29,7 @@ public enum Animation {
             case BOUNCE -> blend(colors, height + Math.sin(time * 1.5) * 0.6);
             case STRIPES -> colors[Math.floorMod((int) Math.floor(height * colors.length * 2 - time * 2), colors.length)];
             case BLINK -> colors[(int) time % colors.length];
-            case SPARKLE -> sparkle(blend(colors, height), time, height);
+            case SHIMMER -> shimmer(blend(colors, height), time, height);
         };
     }
 
@@ -45,8 +45,9 @@ public enum Animation {
         return Colors.mix(colors[index], colors[Math.min(index + 1, colors.length - 1)], position - index);
     }
 
-    private static int sparkle(int color, double time, double height) {
-        double noise = Math.sin((int) (height * 24) * 12.9898 + (int) (time * 8) * 78.233) * 43758.5453;
-        return noise - Math.floor(noise) > 0.86 ? Colors.mix(color, 0xFFFFFF, 0.85) : color;
+    private static int shimmer(int color, double time, double height) {
+        double band = time * 0.6 % 1.8 - 0.4;
+        double distance = (height - band) / 0.18;
+        return Colors.mix(color, 0xFFFFFF, 0.8 * Math.exp(-distance * distance));
     }
 }

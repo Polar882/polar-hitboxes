@@ -19,7 +19,7 @@ public class EntityHitboxDebugRendererMixin {
         boolean replaced = entity instanceof Player
                         && (entity == Minecraft.getInstance().player ? config.showOwn : config.showPlayers)
                 || config.showItems && entity instanceof ItemEntity;
-        if (config.enabled && replaced) {
+        if (replaced) {
             ci.cancel();
         }
     }

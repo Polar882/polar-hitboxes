@@ -15,7 +15,7 @@ public class HitboxConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("polarhitbox.json");
     private static HitboxConfig instance = new HitboxConfig();
 
-    public boolean enabled = true;
+    public boolean[] beforeToggle;
     public boolean showPlayers = true;
     public boolean showOwn = false;
 
@@ -88,16 +88,33 @@ public class HitboxConfig {
         }
     }
 
+    public boolean anyOn() {
+        return showPlayers || showOwn || showDirection || showItems;
+    }
+
+    public void toggleAll() {
+        if (anyOn()) {
+            beforeToggle = new boolean[]{showPlayers, showOwn, showDirection, showItems};
+            showPlayers = showOwn = showDirection = showItems = false;
+            return;
+        }
+        boolean[] before = beforeToggle != null && beforeToggle.length == 4
+                ? beforeToggle
+                : new boolean[]{true, false, false, false};
+        showPlayers = before[0];
+        showOwn = before[1];
+        showDirection = before[2];
+        showItems = before[3];
+    }
+
     public static HitboxConfig get() {
         return instance;
     }
 
     public static void reset() {
-        boolean enabled = instance.enabled;
         List<Gradient> saved = instance.gradients;
         instance = new HitboxConfig();
         instance.gradients = saved;
-        instance.enabled = enabled;
     }
 
     public static void load() {

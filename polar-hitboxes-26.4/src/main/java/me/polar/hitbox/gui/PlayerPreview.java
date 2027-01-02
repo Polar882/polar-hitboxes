@@ -84,14 +84,14 @@ class PlayerPreview {
     }
 
     static Pose main(HitboxConfig config) {
-        boolean boxOn = config.enabled && (config.showPlayers || config.showOwn);
-        boolean lookOn = config.enabled && config.showDirection;
-        boolean itemOn = config.enabled && config.showItems;
+        boolean boxOn = config.showPlayers || config.showOwn;
+        boolean lookOn = config.showDirection;
+        boolean itemOn = config.showItems;
         boolean playerOn = boxOn || lookOn;
         boolean swapped = itemOn && !playerOn;
 
-        return new Pose(swapped ? 52 : 0, 164, swapped ? 2 : SCALE, 1, playerOn ? 0 : 1, boxOn ? 1 : 0,
-                lookOn ? 1 : 0, swapped ? 0 : 46, swapped ? 130 : 164, swapped ? 3 : 1, itemOn ? 1 : 0);
+        return new Pose(swapped ? 52 : 0, 136, swapped ? 2 : SCALE, 1, playerOn ? 0 : 1, boxOn ? 1 : 0,
+                lookOn ? 1 : 0, swapped ? 0 : 46, swapped ? 104 : 136, swapped ? 3 : 1, itemOn ? 1 : 0);
     }
 
     static Pose of(Target target) {
@@ -265,8 +265,8 @@ class PlayerPreview {
         float[] xs = {-halfWidth, halfWidth};
         float[] ys = {0, boxHeight};
         float[] zs = {-halfWidth, halfWidth};
-        float thickness = style.width() / 2;
-        float inset = thickness > 0.75f ? thickness * 0.4f : 0;
+        float thickness = style.width() * 0.45f;
+        float inset = style.opacity < 255 ? thickness * 0.4f : 0;
 
         float[][] points = new float[8][];
         for (int v = 0; v < 8; v++) {
@@ -295,7 +295,7 @@ class PlayerPreview {
                     float start = first + span * i / parts;
                     float end = first + span * (i + 1) / parts;
                     double height = vertical ? (i + 0.5) / parts : (a >> 1) & 1;
-                    line(graphics,
+                    Smooth.line(graphics,
                             new float[]{mix(from[0], to[0], start), mix(from[1], to[1], start)},
                             new float[]{mix(from[0], to[0], end), mix(from[1], to[1], end)},
                             thickness, faded(style.argb(height)));
@@ -305,23 +305,10 @@ class PlayerPreview {
 
         for (int v = 0; v < 8; v++) {
             boolean hidden = v == 1 || v == 3;
-            if (inset > 0 && hidden == behind) {
-                corner(graphics, points[v], thickness, faded(style.argb((v >> 1) & 1)));
+            if (thickness > 0.6f && hidden == behind) {
+                Smooth.disc(graphics, points[v], thickness, faded(style.argb((v >> 1) & 1)));
             }
         }
-    }
-
-    private void corner(GuiGraphicsExtractor graphics, float[] at, float thickness, int color) {
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(at[0], at[1]);
-        pose.scale(thickness / 1000, thickness / 1000);
-        for (int slice = -500; slice < 500; slice += 100) {
-            int middle = slice + 50;
-            int half = (int) Math.sqrt(500 * 500 - middle * middle);
-            graphics.fill(-half, slice, half, slice + 100, color);
-        }
-        pose.popMatrix();
     }
 
     private static float mix(float from, float to, float amount) {
@@ -333,9 +320,9 @@ class PlayerPreview {
         float length = Math.min(config.directionLength, 2.5f) * PIXELS_PER_BLOCK;
         float[] start = project(0, EYES, 0);
         float[] end = project(0, EYES, length);
-        float thickness = style.width() / 2;
+        float thickness = style.width() * 0.45f;
         int color = faded(style.argb(0.6));
-        line(graphics, start, end, thickness, color);
+        Smooth.line(graphics, start, end, thickness, color);
 
         if (config.arrowHead) {
             double angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
@@ -344,29 +331,9 @@ class PlayerPreview {
                         end[0] - (float) Math.cos(angle + side) * 9,
                         end[1] - (float) Math.sin(angle + side) * 9
                 };
-                line(graphics, end, tip, thickness, color);
+                Smooth.line(graphics, end, tip, thickness, color);
             }
         }
-    }
-
-    private void line(GuiGraphicsExtractor graphics, float[] from, float[] to, float thickness, int color) {
-        float dx = to[0] - from[0];
-        float dy = to[1] - from[1];
-
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(from[0], from[1]);
-        pose.rotate((float) Math.atan2(dy, dx));
-        float size = Math.max(0.5f, thickness);
-        pose.scale((float) Math.hypot(dx, dy) / 1000, size / 1000);
-        graphics.fill(0, -500, 1000, 500, color);
-
-        float pixel = 1 / (float) Minecraft.getInstance().getWindow().getGuiScale();
-        int edge = Math.round(pixel / size * 1000);
-        int soft = (color >>> 24) / 2 << 24 | color & 0xFFFFFF;
-        graphics.fill(0, -500 - edge, 1000, -500, soft);
-        graphics.fill(0, 500, 1000, 500 + edge, soft);
-        pose.popMatrix();
     }
 
     private static double depth(Part p) {
