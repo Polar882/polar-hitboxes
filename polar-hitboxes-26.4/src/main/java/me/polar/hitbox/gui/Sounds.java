@@ -15,7 +15,7 @@ final class Sounds {
     }
 
     static void play(SoundEvent sound) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, BUTTON_VOLUME));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1.0f, BUTTON_VOLUME));
     }
 
     private static SoundEvent event(String name) {
