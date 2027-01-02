@@ -37,11 +37,11 @@ class PlayerPreview {
     private static Identifier block = blockTexture("diamond_block");
 
     private CompletableFuture<Optional<PlayerSkin>> lookup;
-    private static float swap;
-    private static float dim;
-    private static float boxShown;
-    private static float lookShown;
-    private static float itemShown;
+    record Pose(float playerX, float playerY, float playerScale, float playerShown, float dim, float box,
+                float look, float itemX, float itemY, float itemSize, float itemShown) {
+    }
+
+    private static Pose pose = new Pose(0, 164, SCALE, 1, 0, 0, 0, 46, 164, 1, 0);
     private static long lastFrame;
 
     private float scale = SCALE;
@@ -83,91 +83,76 @@ class PlayerPreview {
                 .orElseGet(() -> DefaultPlayerSkin.get(client.getGameProfile().id()));
     }
 
-    void draw(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line box, HitboxConfig.Line look) {
-        this.scale = SCALE;
-        this.centerX = centerX;
-        this.feetY = feetY;
-        this.fade = 1;
-        this.tint = -1;
-
-        if (box != null) {
-            box(graphics, box, true, HALF_WIDTH, HEIGHT);
-        }
-        player(graphics);
-        if (box != null) {
-            box(graphics, box, false, HALF_WIDTH, HEIGHT);
-        }
-        if (look != null) {
-            direction(graphics, look);
-        }
-    }
-
-    void drawMain(GuiGraphicsExtractor graphics, int x) {
-        HitboxConfig config = HitboxConfig.get();
+    static Pose main(HitboxConfig config) {
         boolean boxOn = config.enabled && (config.showPlayers || config.showOwn);
         boolean lookOn = config.enabled && config.showDirection;
         boolean itemOn = config.enabled && config.showItems;
         boolean playerOn = boxOn || lookOn;
+        boolean swapped = itemOn && !playerOn;
 
+        return new Pose(swapped ? 52 : 0, 164, swapped ? 2 : SCALE, 1, playerOn ? 0 : 1, boxOn ? 1 : 0,
+                lookOn ? 1 : 0, swapped ? 0 : 46, swapped ? 130 : 164, swapped ? 3 : 1, itemOn ? 1 : 0);
+    }
+
+    static Pose of(Target target) {
+        return switch (target) {
+            case BOX -> new Pose(0, 164, SCALE, 1, 0, 1, 0, 90, 164, 1, 0);
+            case LOOK -> new Pose(0, 164, SCALE, 1, 0, 0, 1, 90, 164, 1, 0);
+            case ITEM -> new Pose(80, 164, 2, 0, 0, 0, 0, 0, 130, 3, 1);
+        };
+    }
+
+    void draw(GuiGraphicsExtractor graphics, int x, Pose goal, HitboxConfig.Line boxStyle,
+              HitboxConfig.Line lookStyle, HitboxConfig.Line itemStyle) {
         long now = System.nanoTime();
-        float step = (float) (1 - Math.exp(-Math.min(now - lastFrame, 100_000_000L) / 1.0e9 * 8));
+        float step = (float) (1 - Math.exp(-Math.min(now - lastFrame, 50_000_000L) / 1.0e9 * 9));
         lastFrame = now;
+        pose = new Pose(
+                mix(pose.playerX, goal.playerX, step), mix(pose.playerY, goal.playerY, step),
+                mix(pose.playerScale, goal.playerScale, step), mix(pose.playerShown, goal.playerShown, step),
+                mix(pose.dim, goal.dim, step), mix(pose.box, goal.box, step), mix(pose.look, goal.look, step),
+                mix(pose.itemX, goal.itemX, step), mix(pose.itemY, goal.itemY, step),
+                mix(pose.itemSize, goal.itemSize, step), mix(pose.itemShown, goal.itemShown, step));
 
-        swap += ((itemOn && !playerOn ? 1 : 0) - swap) * step;
-        dim += ((playerOn ? 0 : 1) - dim) * step;
-        boxShown += ((boxOn ? 1 : 0) - boxShown) * step;
-        lookShown += ((lookOn ? 1 : 0) - lookShown) * step;
-        itemShown += ((itemOn ? 1 : 0) - itemShown) * step;
+        if (pose.playerShown > 0.02f) {
+            this.scale = pose.playerScale * (0.5f + 0.5f * pose.playerShown);
+            this.centerX = x + pose.playerX;
+            this.feetY = pose.playerY;
+            this.fade = pose.box * pose.playerShown;
+            int shade = Math.round(255 - 165 * pose.dim);
+            int alpha = Math.round((255 - 90 * pose.dim) * pose.playerShown);
+            this.tint = alpha << 24 | shade << 16 | shade << 8 | shade;
 
-        this.scale = SCALE - 1.5f * swap;
-        this.centerX = x + 52 * swap;
-        this.feetY = 164;
-        this.fade = boxShown;
-        int shade = Math.round(255 - 165 * dim);
-        this.tint = Math.round(255 - 90 * dim) << 24 | shade << 16 | shade << 8 | shade;
-
-        if (boxShown > 0.02f) {
-            box(graphics, config.box, true, HALF_WIDTH, HEIGHT);
+            if (fade > 0.02f) {
+                box(graphics, boxStyle, true, HALF_WIDTH, HEIGHT);
+            }
+            player(graphics);
+            if (fade > 0.02f) {
+                box(graphics, boxStyle, false, HALF_WIDTH, HEIGHT);
+            }
+            if (pose.look * pose.playerShown > 0.02f) {
+                this.fade = pose.look * pose.playerShown;
+                direction(graphics, lookStyle);
+            }
         }
-        player(graphics);
-        if (boxShown > 0.02f) {
-            box(graphics, config.box, false, HALF_WIDTH, HEIGHT);
-        }
-        if (lookShown > 0.02f) {
-            this.fade = lookShown;
-            direction(graphics, config.direction);
-        }
 
-        this.tint = -1;
-        if (itemShown > 0.02f) {
+        if (pose.itemShown > 0.02f) {
             this.scale = SCALE;
-            this.centerX = x + 46 * (1 - swap);
-            this.feetY = 164 - 34 * swap;
-            this.fade = itemShown;
-            float size = (1 + 2 * swap) * itemShown;
+            this.centerX = x + pose.itemX;
+            this.feetY = pose.itemY;
+            this.fade = pose.itemShown;
+            this.tint = Math.round(255 * pose.itemShown) << 24 | 0xFFFFFF;
+            float size = pose.itemSize * (0.4f + 0.6f * pose.itemShown);
             float half = 0.125f * PIXELS_PER_BLOCK * size;
 
-            box(graphics, config.items, true, half, half * 2);
+            box(graphics, itemStyle, true, half, half * 2);
             spinningBlock(graphics, size);
-            box(graphics, config.items, false, half, half * 2);
+            box(graphics, itemStyle, false, half, half * 2);
         }
     }
 
     private int faded(int argb) {
         return Math.round((argb >>> 24) * fade) << 24 | argb & 0xFFFFFF;
-    }
-
-    void drawItem(GuiGraphicsExtractor graphics, int centerX, int feetY, HitboxConfig.Line style, float size) {
-        this.scale = SCALE;
-        this.centerX = centerX;
-        this.feetY = feetY;
-        this.fade = 1;
-        this.tint = -1;
-        float half = 0.125f * PIXELS_PER_BLOCK * size;
-
-        box(graphics, style, true, half, half * 2);
-        spinningBlock(graphics, size);
-        box(graphics, style, false, half, half * 2);
     }
 
     private void spinningBlock(GuiGraphicsExtractor graphics, float size) {
@@ -281,7 +266,7 @@ class PlayerPreview {
         float[] ys = {0, boxHeight};
         float[] zs = {-halfWidth, halfWidth};
         float thickness = style.width() / 2;
-        float inset = thickness > 0.75f ? thickness / 2 : 0;
+        float inset = thickness > 0.75f ? thickness * 0.4f : 0;
 
         float[][] points = new float[8][];
         for (int v = 0; v < 8; v++) {
@@ -331,7 +316,11 @@ class PlayerPreview {
         pose.pushMatrix();
         pose.translate(at[0], at[1]);
         pose.scale(thickness / 1000, thickness / 1000);
-        graphics.fill(-500, -500, 500, 500, color);
+        for (int slice = -500; slice < 500; slice += 100) {
+            int middle = slice + 50;
+            int half = (int) Math.sqrt(500 * 500 - middle * middle);
+            graphics.fill(-half, slice, half, slice + 100, color);
+        }
         pose.popMatrix();
     }
 
@@ -368,8 +357,15 @@ class PlayerPreview {
         pose.pushMatrix();
         pose.translate(from[0], from[1]);
         pose.rotate((float) Math.atan2(dy, dx));
-        pose.scale((float) Math.hypot(dx, dy) / 1000, Math.max(0.5f, thickness) / 1000);
+        float size = Math.max(0.5f, thickness);
+        pose.scale((float) Math.hypot(dx, dy) / 1000, size / 1000);
         graphics.fill(0, -500, 1000, 500, color);
+
+        float pixel = 1 / (float) Minecraft.getInstance().getWindow().getGuiScale();
+        int edge = Math.round(pixel / size * 1000);
+        int soft = (color >>> 24) / 2 << 24 | color & 0xFFFFFF;
+        graphics.fill(0, -500 - edge, 1000, -500, soft);
+        graphics.fill(0, 500, 1000, 500 + edge, soft);
         pose.popMatrix();
     }
 

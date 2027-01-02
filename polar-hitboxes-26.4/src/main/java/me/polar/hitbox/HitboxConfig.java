@@ -84,7 +84,7 @@ public class HitboxConfig {
 
         public int argb(double height) {
             double time = Effect.clock(effect() == Effect.CUSTOM ? customSpeed : speed);
-            return (opacity << 24) | (effect().rgb(color, palette, animation, time, height) & 0xFFFFFF);
+            return (Math.max(opacity, 64) << 24) | (effect().rgb(color, palette, animation, time, height) & 0xFFFFFF);
         }
     }
 

@@ -35,7 +35,7 @@ public final class HitboxRenderer {
                 if (entity instanceof ItemEntity && !entity.isInvisible()
                         && entity.position().distanceTo(viewer) <= itemRange) {
                     Vec3 offset = entity.getPosition(partialTick).subtract(entity.position());
-                    box(entity.getBoundingBox().move(offset), config.items);
+                    box(entity.getBoundingBox().move(offset), config.items, false);
                 }
             }
         }
@@ -54,7 +54,7 @@ public final class HitboxRenderer {
             Vec3 offset = player.getPosition(partialTick).subtract(player.position());
             double distance = player.position().distanceTo(viewer);
             if (boxShown && distance <= config.box.range(maxRange)) {
-                box(player.getBoundingBox().move(offset), config.box);
+                box(player.getBoundingBox().move(offset), config.box, true);
             }
 
             if (lookShown && distance <= config.direction.range(maxRange)) {
@@ -70,10 +70,10 @@ public final class HitboxRenderer {
         }
     }
 
-    private static void box(AABB box, HitboxConfig.Line line) {
+    private static void box(AABB box, HitboxConfig.Line line, boolean dots) {
         float width = line.width();
         boolean flows = line.effect().flows();
-        boolean trim = line.opacity < 255 && width > 1.5f;
+        boolean trim = dots && line.opacity < 255 && width > 1.5f;
 
         if (flows || trim) {
             double distance = Minecraft.getInstance().getCameraEntity().position().distanceTo(box.getCenter());
@@ -83,7 +83,7 @@ public final class HitboxRenderer {
             Gizmos.addGizmo(new CuboidGizmo(box, GizmoStyle.stroke(line.argb(0.5), width), false));
         }
 
-        if (width > 1.5f) {
+        if (dots && width > 1.5f) {
             for (int corner = 0; corner < 8; corner++) {
                 Gizmos.point(corner(box, corner), line.argb((corner & 2) == 0 ? 0 : 1), width);
             }

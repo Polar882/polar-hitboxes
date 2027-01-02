@@ -115,10 +115,10 @@ class EffectScreen extends BaseScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         boolean onBar = event.x() >= left() + 194 && event.x() <= left() + 204
-                && event.y() >= 62 && event.y() < 62 + ROWS * 19;
+                && event.y() - top() >= 62 && event.y() - top() < 62 + ROWS * 19;
         if (onBar && !customTab && deleting == null) {
             draggingBar = true;
-            dragBar(event.y());
+            dragBar(event.y() - top());
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -127,7 +127,7 @@ class EffectScreen extends BaseScreen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (draggingBar) {
-            dragBar(event.y());
+            dragBar(event.y() - top());
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -144,7 +144,7 @@ class EffectScreen extends BaseScreen {
 
         for (int i = 0; i < saved.size() && i < MAX_CUSTOM; i++) {
             HitboxConfig.Gradient gradient = saved.get(i);
-            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 66, gradient.animation, gradient.speed(),
+            addEffect(gradient.name, Effect.CUSTOM, gradient.colors, line, column(i), row(i), 64, gradient.animation, gradient.speed(),
                     () -> isSelected(line, gradient), () -> {
                         line.effect = Effect.CUSTOM;
                         line.palette = gradient.colors.clone();
@@ -157,7 +157,7 @@ class EffectScreen extends BaseScreen {
 
         if (saved.size() < MAX_CUSTOM) {
             int slot = saved.size();
-            addButton(Icon.PLUS, "New", column(slot), row(slot), 66,
+            addTileButton(Icon.PLUS, "New", column(slot), row(slot), 64,
                     () -> minecraft.gui.setScreen(new GradientScreen(this, target, null)));
         help("Create a custom effect.");
         }
@@ -166,7 +166,7 @@ class EffectScreen extends BaseScreen {
             if (isSelected(line, gradient)) {
                 addButton(Icon.STYLE, "Edit", left(), 190, 98,
                         () -> minecraft.gui.setScreen(new GradientScreen(this, target, gradient)));
-                addButton(Icon.TRASH, "Delete", left() + 102, 190, 98, () -> {
+                addWarningButton(Icon.TRASH, "Delete", left() + 102, 190, 98, () -> {
                     deleting = gradient;
                     rebuildWidgets();
                 });

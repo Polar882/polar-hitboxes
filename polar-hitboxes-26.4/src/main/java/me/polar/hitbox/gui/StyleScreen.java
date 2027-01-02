@@ -14,6 +14,11 @@ class StyleScreen extends BaseScreen {
     }
 
     @Override
+    protected int contentBottom() {
+        return target == Target.LOOK ? 230 : 212;
+    }
+
+    @Override
     protected void build() {
         HitboxConfig config = HitboxConfig.get();
         HitboxConfig.Line line = target.line();
@@ -29,12 +34,12 @@ class StyleScreen extends BaseScreen {
             addHex(left, 96, 200, () -> line.color, color -> line.color = color);
         }
 
-        addSlider("Opacity", "%", left, 120, 5, 100, 1, Math.round(line.opacity / 2.55f),
+        addSlider("Opacity", "%", left, 120, 25, 100, 1, Math.round(line.opacity / 2.55f),
                 v -> line.opacity = (int) Math.round(v * 2.55));
         help("How see-through the lines are. 100% is solid.");
         addSlider("Line width", "", left, 142, 0.5, 5, 0.5, line.width(),
                 v -> line.width = (float) v);
-        help("How thick the lines are. Around 2.5 looks like vanilla.");
+        help("How thick the lines are. 2.5 is recommended.");
 
         addRange(line, left, 164);
         help("How far away hitboxes still show. Max follows your render distance.");

@@ -28,7 +28,7 @@ public enum Animation {
             case STILL -> blend(colors, height);
             case BOUNCE -> blend(colors, height + Math.sin(time * 1.5) * 0.6);
             case STRIPES -> colors[Math.floorMod((int) Math.floor(height * colors.length * 2 - time * 2), colors.length)];
-            case BLINK -> colors[(int) (time * 2) % colors.length];
+            case BLINK -> colors[(int) time % colors.length];
             case SPARKLE -> sparkle(blend(colors, height), time, height);
         };
     }

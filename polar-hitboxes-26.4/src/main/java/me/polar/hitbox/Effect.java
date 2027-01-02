@@ -38,12 +38,36 @@ public enum Effect {
     MELON("Melon", 0x2D6A4F, 0x95D5B2, 0xFF4D6D, 0xFFB3C1),
     SPOOKY("Spooky", 0xFF7B00, 0x1A0033, 0x7B2CBF, 0x1A0033),
     SHADOW("Shadow", 0x000000, 0x2B2D42, 0x8D99AE, 0x2B2D42),
+    POLICE("Police", Animation.BLINK, 0x1565FF, 0xFF1F1F),
+    DISCO("Disco", Animation.BLINK, 0xFF00E6, 0x00E5FF, 0xFFEE00, 0x39FF14),
+    CANDYCANE("Candy Cane", Animation.STRIPES, 0xFF1F3D, 0xFFFFFF),
+    BEE("Bee", Animation.STRIPES, 0xFFD000, 0x151515),
+    TIGER("Tiger", Animation.STRIPES, 0xFF7A00, 0x1A0E00),
+    ZEBRA("Zebra", Animation.STRIPES, 0xFFFFFF, 0x111111),
+    STARDUST("Stardust", Animation.SPARKLE, 0x1B1F5E, 0x6A4CCF),
+    SNOW("Snow", Animation.SPARKLE, 0x9FD8FF, 0xE8F7FF),
+    MAGIC("Magic", Animation.SPARKLE, 0x7B2CBF, 0xFF5CCB),
+    HEARTBEAT("Heartbeat", Animation.PULSE, 0xFF0033, 0xFF4D6D),
+    GHOST("Ghost", Animation.PULSE, 0xDDE7FF, 0xFFFFFF),
+    POISON("Poison", Animation.PULSE, 0x5CFF3B, 0x9B30FF),
+    DREAM("Dream", Animation.CYCLE, 0xFFB7D5, 0xB7D4FF, 0xC9FFD5, 0xFFF3B0),
+    SEASONS("Seasons", Animation.CYCLE, 0x6BD66B, 0xFFD23F, 0xE8702A, 0x9AD9FF),
+    PLASMA("Plasma", Animation.BOUNCE, 0x3A00FF, 0xFF00C8, 0xFFB300),
+    LASER("Laser", Animation.BOUNCE, 0x00FF66, 0x003311),
+    TWILIGHT("Twilight", Animation.STILL, 0x120A3A, 0x7B3FA0, 0xFF9E7A),
+    HORIZON("Horizon", Animation.STILL, 0xFF8A3D, 0xFFE29A, 0x4FB6FF),
     CUSTOM("Custom");
 
     public final String label;
     private final int[] palette;
+    private final Animation motion;
 
     Effect(String label, int... palette) {
+        this(label, Animation.FLOW, palette);
+    }
+
+    Effect(String label, Animation motion, int... palette) {
+        this.motion = motion;
         this.label = label;
         this.palette = palette;
     }
@@ -64,7 +88,7 @@ public enum Effect {
             case CUSTOM -> custom == null || custom.length == 0
                     ? base
                     : (animation == null ? Animation.FLOW : animation).rgb(custom, time, height);
-            default -> Animation.loop(palette, height * 0.8 - time * 0.3);
+            default -> motion.rgb(palette, time, height);
         };
     }
 

@@ -18,6 +18,11 @@ public class MainScreen extends BaseScreen {
     }
 
     @Override
+    protected int contentBottom() {
+        return 180;
+    }
+
+    @Override
     protected void build() {
         int x = left();
 
@@ -52,15 +57,15 @@ public class MainScreen extends BaseScreen {
     }
 
     private void addLinks() {
-        addLink("Discord", "discord", 16, "https://discord.gg/hzSHzbr4bV");
-        addLink("Modrinth", "modrinth", 38, "https://modrinth.com/user/Polar");
-        addLink("PayPal", "paypal", 60, "https://paypal.me/Polar8822");
-        addLink("BuyMeACoffee", "buymeacoffee", 82, "https://buymeacoffee.com/polar882");
+        addLink("Discord", Icon.CHAT, "discord", 16, "https://discord.gg/hzSHzbr4bV");
+        addLink("Modrinth", Icon.BOX_DOWN, "modrinth", 38, "https://modrinth.com/user/Polar");
+        addLink("PayPal", Icon.CARD, "paypal", 60, "https://paypal.me/Polar8822");
+        addLink("BuyMeACoffee", Icon.CUP, "buymeacoffee", 82, "https://buymeacoffee.com/polar882");
     }
 
-    private void addLink(String name, String file, int y, String url) {
+    private void addLink(String name, Icon fallback, String file, int y, String url) {
         Identifier logo = Identifier.fromNamespaceAndPath("polarhitbox", "textures/gui/links/" + file + ".png");
-        addLinkButton(name, logo, 4, y, () -> ConfirmLinkScreen.confirmLinkNow(this, URI.create(url), true));
+        addLinkButton(name, fallback, logo, 4, y - top(), () -> ConfirmLinkScreen.confirmLinkNow(this, URI.create(url), true));
     }
 
     private void confirm(boolean asking) {
@@ -84,9 +89,9 @@ public class MainScreen extends BaseScreen {
             graphics.centeredText(font, off, left() + 100, 186, 0xFFFF6B6B);
         }
         if (left() >= 82) {
-            graphics.text(font, "Made by Polar", 4, 4, 0xFFFFFFFF, false);
+            graphics.text(font, "Made by Polar", 4, 4 - top(), 0xFFFFFFFF, false);
         } else {
-            graphics.text(font, "By Polar", 4, 4, 0xFFFFFFFF, false);
+            graphics.text(font, "By Polar", 4, 4 - top(), 0xFFFFFFFF, false);
         }
         String key = "Toggle hitboxes: " + PolarHitbox.toggleKeyName().getString();
         graphics.centeredText(font, key, left() + 100, 158, TEXT);
@@ -95,7 +100,8 @@ public class MainScreen extends BaseScreen {
 
     @Override
     protected void drawForeground(GuiGraphicsExtractor graphics) {
-        preview.drawMain(graphics, width / 2 + 100);
+        HitboxConfig config = cfg();
+        preview.draw(graphics, previewX(), PlayerPreview.main(config), config.box, config.direction, config.items);
     }
 
     private static HitboxConfig cfg() {
