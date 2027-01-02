@@ -38,6 +38,9 @@ abstract class BaseScreen extends Screen {
     private String shownHelp;
     private long helpSince;
     private float helpAlpha;
+    private float helpProgress;
+    private long helpFrame;
+    private Control helpOwner;
     private long lastFrame;
     private EditBox nameBox;
     private IntSupplier hexColor;
@@ -82,7 +85,7 @@ abstract class BaseScreen extends Screen {
     }
 
     protected int top() {
-        return Math.max(0, (height - contentBottom() - 5) / 2);
+        return Math.max(0, (height - contentBottom() - 5) / 2 - 14);
     }
 
     protected void addButton(String text, int x, int y, int w, Runnable action) {
@@ -158,7 +161,7 @@ abstract class BaseScreen extends Screen {
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
                 frame(graphics, this, hovered, false);
                 boolean on = value.getAsBoolean();
-                shade += ((on ? 1 : 0) - shade) * step;
+                shade += ((on ? 1 : 0) - shade) * ease;
                 String state = on ? "ON" : "OFF";
                 if (icon != null) {
                     icon.draw(graphics, x + 7, y + 4, blend(MUTED, ACCENT, shade));
@@ -209,6 +212,13 @@ abstract class BaseScreen extends Screen {
                            double step, double current, DoubleConsumer setter) {
         controls.add(new Control(x, y, 200) {
             private double value = Math.clamp(current, min, max);
+            private double target = fraction(value);
+            private double shown = target;
+            private boolean held;
+
+            private double fraction(double of) {
+                return max > min ? (of - min) / (max - min) : 0;
+            }
 
             @Override
             boolean clicks() {
@@ -217,25 +227,43 @@ abstract class BaseScreen extends Screen {
 
             @Override
             void draw(GuiGraphicsExtractor graphics, boolean hovered) {
-                frame(graphics, this, hovered, false);
-                int knob = x + 1 + (int) Math.round((value - min) / (max - min) * (w - 4));
-                graphics.fill(x + 1, y + 1, knob, y + 19, 0xFF2D3550);
-                graphics.fill(knob, y + 1, knob + 2, y + 19, ACCENT);
-                String number = step < 1 ? String.format(Locale.ROOT, "%.1f", value) : String.valueOf(Math.round(value));
+                frame(graphics, this, hovered || held, false);
+                held &= active == this;
+                double goal = held ? target : fraction(value);
+                shown += (goal - shown) * Math.min(1, ease * 2.5);
+
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(x + 1, y + 1);
+                graphics.pose().scale((float) (shown * (w - 4)) / 1000, 1);
+                graphics.fill(0, 0, 1000, 18, 0xFF2D3550);
+                graphics.pose().popMatrix();
+
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(x + 1 + (float) (shown * (w - 4)), y + 1);
+                graphics.fill(0, 0, 2, 18, ACCENT);
+                graphics.pose().popMatrix();
+
+                String number = step < 1
+                        ? String.format(Locale.ROOT, "%.1f", value)
+                        : Integer.toString((int) Math.round(value));
                 Icon icon = Icon.forSlider(name);
                 if (icon != null) {
                     icon.draw(graphics, x + 7, y + 4, ACCENT);
                 }
                 graphics.text(font, name, x + (icon != null ? 24 : 8), y + 6, TEXT, false);
-                String shown = maxText != null && value >= max ? maxText : number + unit;
-                graphics.text(font, shown, x + w - 8 - font.width(shown), y + 6, TEXT, false);
+                String label = maxText != null && value >= max ? maxText : number + unit;
+                graphics.text(font, label, x + w - 8 - font.width(label), y + 6, TEXT, false);
             }
 
             @Override
             void press(double mx) {
-                double amount = Math.clamp((mx - x) / w, 0.0, 1.0);
-                value = Math.clamp(Math.round((min + amount * (max - min)) / step) * step, min, max);
-                setter.accept(value);
+                held = true;
+                target = Math.clamp((mx - x - 2) / (w - 4), 0.0, 1.0);
+                double snapped = Math.clamp(min + Math.round(target * (max - min) / step) * step, min, max);
+                if (snapped != value) {
+                    value = snapped;
+                    setter.accept(value);
+                }
             }
 
             @Override
@@ -428,11 +456,14 @@ abstract class BaseScreen extends Screen {
         String help = null;
         for (Control control : controls) {
             boolean hovered = control.contains(mouseX, mouseY);
-            control.step = step;
+            control.ease = step;
             control.hover += ((hovered ? 1 : 0) - control.hover) * step;
             control.draw(graphics, hovered);
             if (hovered) {
                 help = control.help;
+                if (help != null) {
+                    helpOwner = control;
+                }
             }
         }
         graphics.pose().popMatrix();
@@ -463,25 +494,28 @@ abstract class BaseScreen extends Screen {
 
     private void drawHelp(GuiGraphicsExtractor graphics, String help, float step) {
         long now = System.nanoTime();
+        float seconds = helpFrame == 0 ? 0 : Math.min(0.05f, (now - helpFrame) / 1.0e9f);
+        helpFrame = now;
+
         if (help != null && !help.equals(shownHelp)) {
             shownHelp = help;
             helpSince = now;
-            helpAlpha = 0;
+            helpProgress = 0;
         }
-        boolean wanted = help != null && now - helpSince > 300_000_000L;
-        helpAlpha += ((wanted ? 1 : 0) - helpAlpha) * step * 0.7f;
-        if (help == null && helpAlpha < 0.05f) {
-            shownHelp = null;
-        }
-        if (shownHelp == null || helpAlpha < 0.05f) {
+        boolean wanted = help != null && now - helpSince > 250_000_000L;
+        helpProgress = Math.clamp(helpProgress + (wanted ? seconds / 0.28f : -seconds / 0.2f), 0, 1);
+        helpAlpha = helpProgress * helpProgress * (3 - 2 * helpProgress);
+        if (shownHelp == null || helpOwner == null || helpAlpha <= 0) {
             return;
         }
 
+        boolean besideLink = helpOwner.x + helpOwner.w <= left();
+        int wrap = besideLink ? 120 : Math.clamp(left() - 26, 60, 150);
         List<String> lines = new ArrayList<>();
         String current = "";
         for (String word : shownHelp.split(" ")) {
             String longer = current.isEmpty() ? word : current + " " + word;
-            if (font.width(longer) > 170 && !current.isEmpty()) {
+            if (font.width(longer) > wrap && !current.isEmpty()) {
                 lines.add(current);
                 longer = word;
             }
@@ -491,31 +525,44 @@ abstract class BaseScreen extends Screen {
 
         int boxWidth = lines.stream().mapToInt(font::width).max().orElse(0) + 16;
         int boxHeight = lines.size() * 11 + 11;
-        int mouse = (int) mouseY + top();
-        int x = Math.max(2, Math.min((int) mouseX + 10, width - boxWidth - 2));
-        int y = mouse + 14;
-        if (y + boxHeight > height - 2) {
-            y = mouse - boxHeight - 6;
-        }
-        y += Math.round((1 - helpAlpha) * 5);
+        int x = besideLink ? helpOwner.x + helpOwner.w + 5 : Math.max(2, left() - boxWidth - 8);
+        int y = Math.clamp(helpOwner.y + top() + helpOwner.h / 2 - boxHeight / 2, 2,
+                Math.max(2, height - boxHeight - 2));
 
-        pane(graphics, x, y, boxWidth, boxHeight, 0x8C12141C);
-        pane(graphics, x, y, boxWidth, boxHeight, 0x24DCE6FF);
-        graphics.fill(x + 2, y, x + boxWidth - 2, y + 1, alpha(0x50FFFFFF));
-        graphics.fill(x + 2, y + boxHeight - 1, x + boxWidth - 2, y + boxHeight, alpha(0x28FFFFFF));
-        if (helpAlpha > 0.1f) {
+        roundedPane(graphics, x, y, boxWidth, boxHeight, alpha(0xB42A2F3E));
+        if (helpAlpha > 0.08f) {
             for (int i = 0; i < lines.size(); i++) {
-                graphics.text(font, lines.get(i), x + 8, y + 7 + i * 11, alpha(0xFFFFFFFF), false);
+                graphics.text(font, lines.get(i), x + 8, y + 7 + i * 11, alpha(0xFFF2F4FA), false);
             }
         }
     }
 
-    private void pane(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
-        graphics.fill(x + 2, y, x + w - 2, y + 1, alpha(color));
-        graphics.fill(x + 1, y + 1, x + w - 1, y + 2, alpha(color));
-        graphics.fill(x, y + 2, x + w, y + h - 2, alpha(color));
-        graphics.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, alpha(color));
-        graphics.fill(x + 2, y + h - 1, x + w - 2, y + h, alpha(color));
+    private void roundedPane(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
+        int scale = (int) Math.round((double) minecraft.getWindow().getGuiScale());
+        int width = w * scale;
+        int height = h * scale;
+        int radius = 6 * scale;
+        int soft = color & 0xFFFFFF;
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(1f / scale, 1f / scale);
+        graphics.fill(0, radius, width, height - radius, color);
+        for (int row = 0; row < radius; row++) {
+            double dy = radius - row - 0.5;
+            double inset = radius - Math.sqrt(radius * radius - dy * dy);
+            int solid = (int) Math.ceil(inset);
+            int edge = (int) Math.round((color >>> 24) * (solid - inset)) << 24 | soft;
+
+            for (int line : new int[]{row, height - 1 - row}) {
+                graphics.fill(solid, line, width - solid, line + 1, color);
+                if (solid > 0) {
+                    graphics.fill(solid - 1, line, solid, line + 1, edge);
+                    graphics.fill(width - solid, line, width - solid + 1, line + 1, edge);
+                }
+            }
+        }
+        graphics.pose().popMatrix();
     }
 
     private int alpha(int argb) {
@@ -608,7 +655,7 @@ abstract class BaseScreen extends Screen {
         final int w;
 
         int h;
-        float step;
+        float ease;
         float hover;
         String help;
 
